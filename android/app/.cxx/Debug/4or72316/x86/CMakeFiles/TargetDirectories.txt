@@ -1,0 +1,2 @@
+/Users/faisal/StudioProjects/rakaat_tracker/android/app/.cxx/Debug/4or72316/x86/CMakeFiles/edit_cache.dir
+/Users/faisal/StudioProjects/rakaat_tracker/android/app/.cxx/Debug/4or72316/x86/CMakeFiles/rebuild_cache.dir

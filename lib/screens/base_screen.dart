@@ -1,18 +1,20 @@
+// screens/base_screen.dart
 import 'dart:async';
 import 'dart:io';
 
 import 'package:advanced_in_app_review/advanced_in_app_review.dart';
-import 'package:applovin_max/applovin_max.dart';
 import 'package:delayed_display/delayed_display.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:facebook_audience_network/facebook_audience_network.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:rakaat_tracker/ads/applovin.dart';
+import 'package:rakaat_tracker/ads/ad_click_tracker.dart';
+import 'package:rakaat_tracker/ads/ad_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
+import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
 import 'package:rakaat_tracker/main.dart';
-import 'package:rakaat_tracker/util/constants.dart';
+import 'package:rakaat_tracker/ads/facebook_audience.dart';
 import 'package:rakaat_tracker/widgets/no_proximity_sensor.dart';
 import 'package:rakaat_tracker/screens/qibla_direction.dart';
 import 'package:rakaat_tracker/screens/rakaat_tracker_screen.dart';
@@ -20,11 +22,12 @@ import 'package:rakaat_tracker/screens/settings.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
+import 'package:rakaat_tracker/widgets/limit_reached_dialog.dart';
 import 'package:rakaat_tracker/widgets/widgets.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
 class BaseScreen extends StatefulWidget {
-  const BaseScreen({Key? key}) : super(key: key);
+  const BaseScreen({super.key});
 
   @override
   State<BaseScreen> createState() => _BaseScreenState();
@@ -37,20 +40,22 @@ class _BaseScreenState extends State<BaseScreen> {
   late StreamController<bool> _translationController;
   late PageController _pageController;
   late PageController _screenController;
-  String _selectedLang = HiveProvider.locale;
+  String _selectedLang = HiveProvider.locale!;
   String _selectedMode = HiveProvider.mode;
 
   @override
   void initState() {
+    /// in app purchase
+
     /// in app review
-    try{
+    try {
       AdvancedInAppReview()
           .setMinDaysBeforeRemind(7)
           .setMinDaysAfterInstall(2)
           .setMinLaunchTimes(2)
           .setMinSecondsBeforeShowDialog(5)
           .monitor();
-    } catch(e){}
+    } catch (e) {}
 
     _buttonController = StreamController<int>.broadcast();
     _translationController = StreamController<bool>.broadcast();
@@ -72,7 +77,7 @@ class _BaseScreenState extends State<BaseScreen> {
       }
     });
 
-    if (HiveProvider.proximityAvailable && !HiveProvider.dontShowDialog) {
+    if (mounted && !HiveProvider.dontShowDialog) {
       Future.delayed(const Duration(milliseconds: 1000), () async {
         await getBottomSheet(
           context,
@@ -80,10 +85,9 @@ class _BaseScreenState extends State<BaseScreen> {
             child: bottomSheetSliderIcon(
               context: context,
               child: disclaimerModalWidget(context, HiveProvider.dontShowDialog,
-                  text1: "Important!",
-                  text2:
-                      "If this app causes a distraction in salah then you should not use it. You can also consult with a local scholar/imam/da'i regarding regarding the permissibility of this app.",
-                  buttonText: "I Accept",
+                  text1: translation(context).important_tr,
+                  text2: translation(context).app_permissible_note_tr,
+                  buttonText: translation(context).i_accept_tr,
                   compassDialog: false),
             ),
           ),
@@ -126,9 +130,8 @@ class _BaseScreenState extends State<BaseScreen> {
                   onPressed: () async {
                     // await getLightVibration();
 
-                    _pageController.previousPage(
-                        duration: const Duration(milliseconds: 100),
-                        curve: Curves.linearToEaseOut);
+                    _pageController
+                        .jumpToPage(_pageController.page!.toInt() - 1);
                   },
                   provideHapticFeedback: HiveProvider.vibrationEnabled,
                   child: Icon(
@@ -147,11 +150,7 @@ class _BaseScreenState extends State<BaseScreen> {
         title: hideEverything
             ? null
             : GestureDetector(
-                onTap: kReleaseMode
-                    ? null
-                    : () {
-                        AppLovinMAX.showMediationDebugger();
-                      },
+                onTap: () async {},
                 child: Text(
                   translation(context).app_name_tr,
                 ),
@@ -192,37 +191,36 @@ class _BaseScreenState extends State<BaseScreen> {
                               delay: const Duration(milliseconds: 200),
                               fadingDuration: const Duration(milliseconds: 400),
                               child: NeumorphicButton(
-                                tooltip: "Rakaat Tracker",
+                                tooltip: translation(context).app_name_tr,
                                 padding: buttonPadding(),
                                 style:
                                     buttonNeumorphicStyle(pressedButton == 1),
                                 onPressed: () async {
+                                  if (adManager.showingAds) {
+                                    final audience =
+                                        AudienceNetworkManager.instance;
+                                    await audience.loadInterstitialAd();
+                                    audience.showInterstitialAdLoaded();
+                                  }
 
-                                  AppLovinMAX.isInterstitialReady(
-                                      ApplovinAdSdk.instance.interstitialAdUnitID)
-                                      .then((isReady) {
-                                    if (isReady!) {
-                                      AppLovinMAX.showInterstitial(
-                                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                                    } else {
-                                      debugPrint('Loading interstitial ad...');
-                                      ApplovinAdSdk.instance.interstitialLoadState =
-                                          AdLoadState.loading;
-                                      AppLovinMAX.loadInterstitial(
-                                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                                    }
-                                  }).then((value) {
+                                  if (mounted) {
                                     _buttonController.add(1);
                                     _translationController.add(false);
-                                  });
-
+                                  }
                                 },
                                 provideHapticFeedback:
                                     HiveProvider.vibrationEnabled,
                                 pressed: pressedButton == 1,
                                 child: SvgPicture.asset(
                                   "assets/tracker_icon.svg",
-                                  color: teal800(context),
+                                  colorFilter: ColorFilter.mode(
+                                      NeumorphicTheme.isUsingDark(context)
+                                          ? NeumorphicTheme.currentTheme(
+                                                  context)
+                                              .accentColor
+                                          : Color(
+                                              HiveProvider.lightAccentColor),
+                                      BlendMode.srcIn),
                                   height: 21.sp,
                                 ),
                               ),
@@ -233,37 +231,37 @@ class _BaseScreenState extends State<BaseScreen> {
                               delay: const Duration(milliseconds: 400),
                               fadingDuration: const Duration(milliseconds: 400),
                               child: NeumorphicButton(
-                                tooltip: "Qibla Direction",
+                                tooltip:
+                                    translation(context).qibla_direction_tr,
                                 padding: buttonPadding(),
                                 style:
                                     buttonNeumorphicStyle(pressedButton == 2),
                                 onPressed: () async {
+                                  if (adManager.showingAds) {
+                                    final audience =
+                                        AudienceNetworkManager.instance;
+                                    await audience.loadInterstitialAd();
+                                    audience.showInterstitialAdLoaded();
+                                  }
 
-                                  AppLovinMAX.isInterstitialReady(
-                                      ApplovinAdSdk.instance.interstitialAdUnitID)
-                                      .then((isReady) {
-                                    if (isReady!) {
-                                      AppLovinMAX.showInterstitial(
-                                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                                    } else {
-                                      debugPrint('Loading interstitial ad...');
-                                      ApplovinAdSdk.instance.interstitialLoadState =
-                                          AdLoadState.loading;
-                                      AppLovinMAX.loadInterstitial(
-                                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                                    }
-                                  }).then((value) {
+                                  if (mounted) {
                                     _buttonController.add(2);
                                     _translationController.add(false);
-                                  });
-
+                                  }
                                 },
                                 provideHapticFeedback:
                                     HiveProvider.vibrationEnabled,
                                 pressed: pressedButton == 2,
                                 child: SvgPicture.asset(
                                   'assets/qibla_icon.svg',
-                                  color: teal800(context),
+                                  colorFilter: ColorFilter.mode(
+                                      NeumorphicTheme.isUsingDark(context)
+                                          ? NeumorphicTheme.currentTheme(
+                                                  context)
+                                              .accentColor
+                                          : Color(
+                                              HiveProvider.lightAccentColor),
+                                      BlendMode.srcIn),
                                   height: 20.sp,
                                 ),
                               ),
@@ -274,37 +272,37 @@ class _BaseScreenState extends State<BaseScreen> {
                               delay: const Duration(milliseconds: 600),
                               fadingDuration: const Duration(milliseconds: 400),
                               child: NeumorphicButton(
-                                tooltip: "Settings",
+                                tooltip:
+                                    translation(context).qibla_direction_tr,
                                 padding: buttonPadding(),
                                 style:
                                     buttonNeumorphicStyle(pressedButton == 3),
                                 onPressed: () async {
+                                  if (adManager.showingAds) {
+                                    final audience =
+                                        AudienceNetworkManager.instance;
+                                    await audience.loadInterstitialAd();
+                                    audience.showInterstitialAdLoaded();
+                                  }
 
-                                  AppLovinMAX.isInterstitialReady(
-                                      ApplovinAdSdk.instance.interstitialAdUnitID)
-                                      .then((isReady) {
-                                    if (isReady!) {
-                                      AppLovinMAX.showInterstitial(
-                                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                                    } else {
-                                      debugPrint('Loading interstitial ad...');
-                                      ApplovinAdSdk.instance.interstitialLoadState =
-                                          AdLoadState.loading;
-                                      AppLovinMAX.loadInterstitial(
-                                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                                    }
-                                  }).then((value) {
+                                  if (mounted) {
                                     _buttonController.add(3);
                                     _translationController.add(true);
-                                  });
-
+                                  }
                                 },
                                 provideHapticFeedback:
                                     HiveProvider.vibrationEnabled,
                                 pressed: pressedButton == 3,
                                 child: SvgPicture.asset(
                                   'assets/settings_icon.svg',
-                                  color: teal800(context),
+                                  colorFilter: ColorFilter.mode(
+                                      NeumorphicTheme.isUsingDark(context)
+                                          ? NeumorphicTheme.currentTheme(
+                                                  context)
+                                              .accentColor
+                                          : Color(
+                                              HiveProvider.lightAccentColor),
+                                      BlendMode.srcIn),
                                   height: 20.sp,
                                 ),
                               ),
@@ -315,10 +313,15 @@ class _BaseScreenState extends State<BaseScreen> {
                     }),
             if ((HiveProvider.mode == "0" && !hideEverything) ||
                 HiveProvider.mode == "1")
-              MaxAdView(
-                  adUnitId: ApplovinAdSdk.instance.bannerAdUnitID,
-                  adFormat: AdFormat.banner,
-                  listener: ApplovinAdSdk.instance.bannerListener),
+              StreamBuilder<bool>(
+                  stream: adManager.adStatusStream,
+                  initialData: adManager.showingAds,
+                  builder: (context, snapshot) {
+                    final showingAds = snapshot.data ?? true;
+                    return showingAds
+                        ? AudienceNetworkManager.instance.bannerAd()
+                        : SizedBox.shrink();
+                  })
           ],
         ),
       ),
@@ -367,32 +370,31 @@ class _BaseScreenState extends State<BaseScreen> {
                       // await getLightVibration();
 
                       if (context.mounted) {
-                        await getBottomSheet(context, getTranslatedLangWidget())
-                            .whenComplete(() {
-                          AppLovinMAX.isInterstitialReady(
-                                  ApplovinAdSdk.instance.interstitialAdUnitID)
-                              .then((isReady) {
-                            if (isReady!) {
-                              AppLovinMAX.showInterstitial(
-                                  ApplovinAdSdk.instance.interstitialAdUnitID);
-                            } else {
-                              debugPrint('Loading interstitial ad...');
-                              ApplovinAdSdk.instance.interstitialLoadState =
-                                  AdLoadState.loading;
-                              AppLovinMAX.loadInterstitial(
-                                  ApplovinAdSdk.instance.interstitialAdUnitID);
-                            }
-                          }).then((value) {
-                            MyApp.setLocale(context, Locale(_selectedLang));
-                          });
+                        await getBottomSheet(context, getTranslatedLangWidget(),
+                                full: false)
+                            .whenComplete(() async {
+                          /// dont show ad is if paid user
+                          if (adManager.showingAds) {
+                            final audience = AudienceNetworkManager.instance;
+                            await audience.loadInterstitialAd();
+                            audience.showInterstitialAdLoaded();
+                          }
 
+                          if (mounted) {
+                            MyApp.setLocale(context, Locale(_selectedLang));
+                          }
                         });
                       }
                     },
                     provideHapticFeedback: HiveProvider.vibrationEnabled,
                     child: SvgPicture.asset(
                       "assets/transalate_icon.svg",
-                      color: teal800(context),
+                      colorFilter: ColorFilter.mode(
+                          NeumorphicTheme.isUsingDark(context)
+                              ? NeumorphicTheme.currentTheme(context)
+                                  .accentColor
+                              : Color(HiveProvider.lightAccentColor),
+                          BlendMode.srcIn),
                     ),
                   ),
                 );
@@ -400,7 +402,7 @@ class _BaseScreenState extends State<BaseScreen> {
               if (pressedButton == 1) {
                 return sizedActionWidget(
                   child: NeumorphicButton(
-                    tooltip: "Prayer Modes",
+                    tooltip: translation(context).prayer_modes_tr,
                     padding: buttonPadding(),
                     style: NeumorphicStyle(
                         color: baseColor(context),
@@ -409,30 +411,25 @@ class _BaseScreenState extends State<BaseScreen> {
                     onPressed: () async {
                       if (context.mounted) {
                         await getBottomSheet(context, getModeWidget())
-                            .whenComplete(() {
-                          AppLovinMAX.isInterstitialReady(
-                                  ApplovinAdSdk.instance.interstitialAdUnitID)
-                              .then((isReady) {
-                            if (isReady!) {
-                              AppLovinMAX.showInterstitial(
-                                  ApplovinAdSdk.instance.interstitialAdUnitID);
-                            } else {
-                              debugPrint('Loading interstitial ad...');
-                              ApplovinAdSdk.instance.interstitialLoadState =
-                                  AdLoadState.loading;
-                              AppLovinMAX.loadInterstitial(
-                                  ApplovinAdSdk.instance.interstitialAdUnitID);
-                            }
-                          }).then((value) {
+                            .whenComplete(() async {
+                          final audience = AudienceNetworkManager.instance;
+
+                          audience.showInterstitialAdLoaded();
+                          if (mounted) {
                             HiveProvider.mode = _selectedMode;
-                          });
+                          }
                         });
                       }
                     },
                     provideHapticFeedback: HiveProvider.vibrationEnabled,
                     child: SvgPicture.asset(
                       "assets/modes-salah-icon.svg",
-                      color: teal800(context),
+                      colorFilter: ColorFilter.mode(
+                          NeumorphicTheme.isUsingDark(context)
+                              ? NeumorphicTheme.currentTheme(context)
+                                  .accentColor
+                              : Color(HiveProvider.lightAccentColor),
+                          BlendMode.srcIn),
                     ),
                   ),
                 );
@@ -457,8 +454,11 @@ class _BaseScreenState extends State<BaseScreen> {
 
   Widget getModeWidget() {
     final modes = [
-      translation(context).proxi_tr,
-      translation(context).pocket_tr
+      HiveProvider.proximityAvailable
+          ? translation(context).proxi_tr
+          : translation(context).light_tr,
+      translation(context).pocket_tr,
+      if (HiveProvider.proximityAvailable) translation(context).light_tr
     ];
     return StatefulBuilder(
       builder: (context, setState) => Scrollbar(
@@ -483,13 +483,6 @@ class _BaseScreenState extends State<BaseScreen> {
                           unselectedColor: baseColor(context),
                         ),
                         onChanged: (value) async {
-                          if (!HiveProvider.proximityAvailable &&
-                              e == translation(context).proxi_tr) {
-                            Fluttertoast.showToast(
-                                msg: translation(context).feature_un_tr);
-                            return;
-                          }
-
                           // await getLightVibration();
 
                           HiveProvider.mode == modes.indexOf(e).toString();
@@ -506,12 +499,9 @@ class _BaseScreenState extends State<BaseScreen> {
                           width: 30.sp,
                           child: Center(
                             child: Icon(
-                              (!HiveProvider.proximityAvailable &&
-                                      e == translation(context).proxi_tr)
-                                  ? Icons.do_not_disturb_on_outlined
-                                  : _selectedMode == modes.indexOf(e).toString()
-                                      ? Icons.check
-                                      : Icons.circle_outlined,
+                              _selectedMode == modes.indexOf(e).toString()
+                                  ? Icons.check
+                                  : Icons.circle_outlined,
                               color:
                                   _selectedMode == modes.indexOf(e).toString()
                                       ? baseColor(context)
@@ -535,9 +525,7 @@ class _BaseScreenState extends State<BaseScreen> {
                               fontFamily: GoogleFonts.cairo().fontFamily,
                             ),
                           ),
-                          if ((e != translation(context).proxi_tr) ||
-                              (!HiveProvider.proximityAvailable &&
-                                  e == translation(context).proxi_tr))
+                          if (e != translation(context).proxi_tr)
                             Container(
                               margin: const EdgeInsets.all(20),
                               decoration: BoxDecoration(
@@ -547,9 +535,8 @@ class _BaseScreenState extends State<BaseScreen> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 4),
                               child: Text(
-                                (!HiveProvider.proximityAvailable &&
-                                        e == translation(context).proxi_tr)
-                                    ? translation(context).unavailable_tr
+                                e == translation(context).pocket_tr
+                                    ? translation(context).beta
                                     : translation(context).new_tr,
                                 style: GoogleFonts.cairo(
                                     color: baseColor(context),
@@ -569,66 +556,73 @@ class _BaseScreenState extends State<BaseScreen> {
     );
   }
 
-  Widget getTranslatedLangWidget() => StatefulBuilder(
-        builder: (context, setState) => bottomSheetSliderIcon(
-          context: context,
-          child: Scrollbar(
-            thumbVisibility: true,
-            thickness: 5,
-            radius: const Radius.circular(50),
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
-              shrinkWrap: true,
-              children: AppLocalizations.supportedLocales
-                  .map((e) => ListTile(
-                        contentPadding: EdgeInsets.all(12.sp),
-                        leading: NeumorphicRadio(
-                          style: NeumorphicRadioStyle(
-                            selectedColor: teal800(context),
-                            unselectedColor: baseColor(context),
-                          ),
-                          onChanged: (value) async {
-                            // await getLightVibration();
+  Widget getTranslatedLangWidget() {
+    List<Locale> listLocales = AppLocalizations.supportedLocales
+        .where((locale) =>
+            locale.languageCode != "pt" && locale.languageCode != "zh")
+        .toList();
 
-                            HiveProvider.locale = e.toString();
-                            setState(() {
-                              _selectedLang = e.toString();
-                            });
-                          },
-                          value: e.toString(),
-                          groupValue: _selectedLang,
-                          isEnabled: true,
-                          child: SizedBox(
-                            height: 30.sp,
-                            width: 30.sp,
-                            child: Center(
-                              child: Icon(
-                                _selectedLang == e.toString()
-                                    ? Icons.check
-                                    : Icons.circle_outlined,
-                                color: _selectedLang == e.toString()
-                                    ? baseColor(context)
-                                    : teal800(context),
-                              ),
+    return StatefulBuilder(
+      builder: (context, setState) => bottomSheetSliderIcon(
+        context: context,
+        child: Scrollbar(
+          thumbVisibility: true,
+          thickness: 5,
+          radius: const Radius.circular(50),
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+            shrinkWrap: true,
+            children: listLocales
+                .map((e) => ListTile(
+                      contentPadding: EdgeInsets.all(12.sp),
+                      leading: NeumorphicRadio(
+                        style: NeumorphicRadioStyle(
+                          selectedColor: teal800(context),
+                          unselectedColor: baseColor(context),
+                        ),
+                        onChanged: (value) async {
+                          // await getLightVibration();
+
+                          HiveProvider.locale = e.toString();
+                          setState(() {
+                            _selectedLang = e.toString();
+                          });
+                        },
+                        value: e.toString(),
+                        groupValue: _selectedLang,
+                        isEnabled: true,
+                        child: SizedBox(
+                          height: 30.sp,
+                          width: 30.sp,
+                          child: Center(
+                            child: Icon(
+                              _selectedLang == e.toString()
+                                  ? Icons.check
+                                  : Icons.circle_outlined,
+                              color: _selectedLang == e.toString()
+                                  ? baseColor(context)
+                                  : teal800(context),
                             ),
                           ),
                         ),
-                        title: NeumorphicText(
-                          getCountryName(e.toString()),
-                          style: NeumorphicStyle(
-                            color: teal800(context),
-                          ),
-                          textAlign: TextAlign.left,
-                          textStyle: NeumorphicTextStyle(
-                            fontSize: 18.sp,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: GoogleFonts.cairo().fontFamily,
-                          ),
+                      ),
+                      title: NeumorphicText(
+                        getCountryName(e.toString()),
+                        style: NeumorphicStyle(
+                          color: teal800(context),
                         ),
-                      ))
-                  .toList(),
-            ),
+                        textAlign: TextAlign.left,
+                        textStyle: NeumorphicTextStyle(
+                          fontSize: 18.sp,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: GoogleFonts.cairo().fontFamily,
+                        ),
+                      ),
+                    ))
+                .toList(),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

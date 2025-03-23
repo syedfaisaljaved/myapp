@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:animation_wrappers/animation_wrappers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/screens/intro_screens.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
+import 'package:rakaat_tracker/util/common_utils.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 import 'package:type_text/type_text.dart';
 
@@ -48,12 +49,12 @@ class _ChooseModeScreenState extends State<ChooseModeScreen> {
   Widget build(BuildContext context) {
     List<Mode> modes = [
       Mode(
-        name: "Proxi",
+        name: HiveProvider.proximityAvailable ? translation(context).proxi_heading_tr : translation(context).light_heading_tr,
         color: _selected ? teal800(context) : Colors.orange,
         image: "assets/proxi_sense.svg"
       ),
       Mode(
-        name: "Pocket",
+        name: translation(context).pocket_heading_tr,
         color: teal800(context),
         image: "assets/pocket mode.svg"
       )
@@ -81,7 +82,7 @@ class _ChooseModeScreenState extends State<ChooseModeScreen> {
                   duration: const Duration(milliseconds: 300),
                 ),
                 Text(
-                  "Sense",
+                  translation(context).sense_tr,
                   style: GoogleFonts.poppins(
                     color: Colors.black87,
                     fontSize: 34.sp,
@@ -100,7 +101,7 @@ class _ChooseModeScreenState extends State<ChooseModeScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
-                        "Mode",
+                        translation(context).mode_tr,
                         style: GoogleFonts.poppins(
                           color: Colors.black87,
                           fontSize: 18.sp,

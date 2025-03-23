@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_qiblah/flutter_qiblah.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/widgets/compass_needle.dart';
 import 'package:rakaat_tracker/widgets/location_error_widget.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
@@ -36,10 +37,10 @@ class _QiblaDirectionState extends State<QiblaDirection> {
           disableListGlow(
             child: bottomSheetSliderIcon(
               context: context,
-              child: disclaimerModalWidget(context, HiveProvider.dontShowCompassDialog,
+              child: disclaimerModalWidget(
+                  context, HiveProvider.dontShowCompassDialog,
                   text1: translation(context).important_tr,
-                  text2:
-                      translation(context).calibrate_tr,
+                  text2: translation(context).calibrate_tr,
                   buttonText: translation(context).okay_tr,
                   compassDialog: true),
             ),
@@ -62,8 +63,26 @@ class _QiblaDirectionState extends State<QiblaDirection> {
         stream: stream,
         builder: (context, AsyncSnapshot<LocationStatus> snapshot) {
           if (!snapshot.hasData) {
-            return CircularProgressIndicator(
-              color: teal800(context),
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(
+                    color: teal800(context),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Text(
+                      translation(context).sabr_tr,
+                      style: GoogleFonts.cairo(
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.bold,
+                        color: teal800(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             );
           }
           if (snapshot.data!.enabled == true) {
@@ -155,8 +174,26 @@ class _QiblahCompassWidgetState extends State<QiblahCompassWidget>
       stream: FlutterQiblah.qiblahStream,
       builder: (_, AsyncSnapshot<QiblahDirection> snapshot) {
         if (!snapshot.hasData) {
-          return CircularProgressIndicator(
-            color: teal800(context),
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(
+                  color: teal800(context),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Text(
+                    translation(context).sabr_tr,
+                    style: GoogleFonts.cairo(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                      color: teal800(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         }
 

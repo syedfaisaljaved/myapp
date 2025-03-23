@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/screens/base_screen.dart';
@@ -95,10 +95,6 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
           if (widget.openOnClick) {
             Navigator.pop(context);
           } else {
-
-            if(!HiveProvider.proximityAvailable){
-              HiveProvider.mode = "1";
-            }
 
             Navigator.pushReplacement(
               context,

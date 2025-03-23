@@ -1,4 +1,4 @@
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
@@ -348,3 +348,41 @@ Widget sizedActionWidget({Widget? child}) =>
     );
 
 EdgeInsets buttonPadding() => EdgeInsets.all(16.sp);
+
+Widget colorPickerModalWidget(BuildContext context,
+    {required Widget widget}) =>
+    StatefulBuilder(
+      builder: (context, setState) =>
+          ListView(
+            physics: const ClampingScrollPhysics(),
+            primary: true,
+            padding: const EdgeInsets.only(left: 10, right: 10, bottom: 20),
+            shrinkWrap: true,
+            children: [
+              widget,
+              NeumorphicButton(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 30, vertical: 10),
+                margin: const EdgeInsets.all(10),
+                style: NeumorphicStyle(
+                  color: teal800(context),
+                  depth: 5,
+                  boxShape: NeumorphicBoxShape.roundRect(
+                    BorderRadius.circular(
+                      30,
+                    ),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  translation(context).close_tr,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.cairo(
+                      fontWeight: FontWeight.bold,
+                      color: baseColor(context),
+                      fontSize: 16.sp),
+                ),
+              ),
+            ],
+          ),
+    );

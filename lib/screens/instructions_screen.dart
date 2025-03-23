@@ -1,4 +1,4 @@
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
@@ -36,7 +36,7 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               TypeText(
-                translation(context).proxi_heading_tr,
+                HiveProvider.proximityAvailable ? translation(context).proxi_heading_tr : translation(context).light_heading_tr,
                 style: GoogleFonts.poppins(
                   color: Colors.orange,
                   fontSize: 34.sp,
@@ -47,7 +47,7 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
               ),
               sizedActionWidget(
                 child: NeumorphicButton(
-                  tooltip: "Close",
+                  tooltip: translation(context).close_tr,
                   padding: buttonPadding(),
                   style: NeumorphicStyle(
                       color: baseColor(context),
@@ -248,7 +248,7 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
               ),
               sizedActionWidget(
                 child: NeumorphicButton(
-                    tooltip: "Close",
+                    tooltip: translation(context).close_tr,
                     padding: buttonPadding(),
                     style: NeumorphicStyle(
                         color: baseColor(context),

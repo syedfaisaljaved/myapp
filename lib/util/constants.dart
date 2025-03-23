@@ -1,1 +1,3 @@
-enum AdLoadState { notLoaded, loading, loaded }
+enum AdLoadStates { notLoaded, loading, loaded }
+
+enum Entitlements {free, paid}

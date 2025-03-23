@@ -1,15 +1,14 @@
-import 'package:applovin_max/applovin_max.dart';
-import 'package:facebook_audience_network/facebook_audience_network.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:rakaat_tracker/ads/applovin.dart';
+import 'package:rakaat_tracker/ads/ad_manager.dart';
+import 'package:rakaat_tracker/ads/facebook_audience.dart';
 import 'package:rakaat_tracker/firebase_options.dart';
-import 'package:rakaat_tracker/screens/choose_mode_screen.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
-import 'package:rakaat_tracker/screens/splash_screen.dart';
+import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:rakaat_tracker/screens/splash_screen.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -20,12 +19,19 @@ void main() async {
   /// initialize hive db
   await HiveProvider.initHive();
   await HiveProvider.openBox();
+  await HiveProvider.setDeviceLang();
 
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  await ApplovinAdSdk.instance.initializeSDK();
+  await AudienceNetworkManager.instance.init();
+
+  // Initialize RevenueCat first (single source of RevenueCat events)
+  await revenueCatService.initialize();
+
+  // Then initialize AdManager (subscribes to RevenueCatService events)
+  await adManager.initialize();
 
   await WakelockPlus.enable();
 
@@ -40,7 +46,7 @@ void main() async {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({Key? key}) : super(key: key);
+  const MyApp({super.key});
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -64,8 +70,16 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void initState() {
-    _locale = Locale(HiveProvider.locale);
+    _locale = Locale(HiveProvider.locale!);
     super.initState();
+  }
+
+  @override
+  void dispose() {
+    // Order matters - dispose AdManager before RevenueCatService
+    adManager.dispose();
+    revenueCatService.dispose();
+    super.dispose();
   }
 
   @override
@@ -73,18 +87,18 @@ class _MyAppState extends State<MyApp> {
     return ResponsiveSizer(
       builder:(p0, p1, p2) => NeumorphicApp(
         debugShowCheckedModeBanner: false,
-        title: "Rakaat Tracker",
+        title:  "Rakaat Tracker",
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         themeMode: HiveProvider.nightModeEnabled ? ThemeMode.dark : ThemeMode.light,
         theme: NeumorphicThemeData(
-          baseColor: const Color(0xffe1ddd6),
+          baseColor: Color(HiveProvider.lightBaseColor),
           lightSource: LightSource.topLeft,
-          accentColor: Colors.teal.shade800,
+          accentColor: Color(HiveProvider.lightAccentColor),
           depth: 10,
         ),
         locale: _locale,
-        color: Colors.teal.shade800,
+        color: Color(HiveProvider.lightAccentColor),
         darkTheme: const NeumorphicThemeData(
           baseColor: Color(0xff303234),
           lightSource: LightSource.topLeft,
@@ -93,7 +107,7 @@ class _MyAppState extends State<MyApp> {
           shadowDarkColor: Colors.black,
           depth: 4,
         ),
-        home: const SplashScreen(),
+        home: SplashScreen(),
       ),
     );
   }

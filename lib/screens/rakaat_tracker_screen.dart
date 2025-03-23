@@ -1,28 +1,32 @@
 import 'dart:async';
-import 'package:applovin_max/applovin_max.dart';
+import 'package:ambient_light/ambient_light.dart';
 import 'package:delayed_display/delayed_display.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_sensors/flutter_sensors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:proximity_sensor/proximity_sensor.dart';
-import 'package:rakaat_tracker/ads/applovin.dart';
+import 'package:rakaat_tracker/ads/ad_click_tracker.dart';
+import 'package:rakaat_tracker/ads/ad_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
+import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
 import 'package:rakaat_tracker/util/constants.dart';
+import 'package:rakaat_tracker/ads/facebook_audience.dart';
 import 'package:rakaat_tracker/widgets/icon_path.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
 import 'package:rakaat_tracker/widgets/widgets.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
+import '../widgets/limit_reached_dialog.dart' show LimitReachedDialog;
+
 class TrackerScreen extends StatefulWidget {
   final PageController pageController;
 
-  const TrackerScreen({Key? key, required this.pageController})
-      : super(key: key);
+  const TrackerScreen({super.key, required this.pageController});
 
   @override
   State<TrackerScreen> createState() => _TrackerScreenState();
@@ -81,11 +85,16 @@ class _TrackerScreenState extends State<TrackerScreen> {
                     boxShape: NeumorphicBoxShape.path(IconProvider()),
                   ),
                   child: SvgPicture.asset(
+                    colorFilter: ColorFilter.mode(
+                        NeumorphicTheme.isUsingDark(context)
+                            ? NeumorphicTheme.currentTheme(context).accentColor
+                            : Color(HiveProvider.lightAccentColor),
+                        BlendMode.srcIn),
                     NeumorphicTheme.isUsingDark(context)
                         ? "assets/salat_icon_new_night.svg"
                         : "assets/salat_icon_new.svg",
-                    height: 70.w,
-                    width: 70.w,
+                    height: 50.w,
+                    width: 50.w,
                   ),
                 ),
               ),
@@ -124,6 +133,17 @@ class _TrackerScreenState extends State<TrackerScreen> {
         ),
         buttonRow(context),
         customRakaatCounter(context),
+
+        /// this is the buy button
+        if (adManager.showingAds)
+          roundedButton(
+            context: context,
+            text: translation(context).getPremium,
+            margin: EdgeInsets.only(top: 16),
+            onPressed: () {
+              adManager.navigateToAdRemovalScreen(context);
+            },
+          )
       ],
     );
   }
@@ -140,34 +160,72 @@ class _TrackerScreenState extends State<TrackerScreen> {
               (String text) => roundedButton(
                 context: context,
                 text: text,
-                onPressed: () {
-                  AppLovinMAX.isInterstitialReady(
-                          ApplovinAdSdk.instance.interstitialAdUnitID)
-                      .then((isReady) {
-                    if (isReady!) {
-                      AppLovinMAX.showInterstitial(
-                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                    } else {
-                      debugPrint('Loading interstitial ad...');
-                      ApplovinAdSdk.instance.interstitialLoadState =
-                          AdLoadState.loading;
-                      AppLovinMAX.loadInterstitial(
-                          ApplovinAdSdk.instance.interstitialAdUnitID);
-                    }
-                  }).then((value) {
-                    if (text == translation(context).two_tr) {
-                      count = 2;
-                    } else if (text == translation(context).three_tr) {
-                      count = 3;
-                    } else {
-                      count = 4;
-                    }
+                onPressed: () async {
+                  if (adManager.showingAds) {
+                    // go to screen
+                    if (mounted) {
+                      if (text == translation(context).two_tr) {
+                        count = 2;
+                      } else if (text == translation(context).three_tr) {
+                        count = 3;
+                      } else {
+                        count = 4;
+                      }
 
-                    widget.pageController.nextPage(
-                      duration: const Duration(milliseconds: 100),
-                      curve: Curves.linearToEaseOut,
-                    );
-                  });
+                      widget.pageController
+                          .jumpToPage(widget.pageController.page!.toInt() + 1);
+                    }
+                    return; // return
+                  }
+
+                  bool limitReached =
+                      await AdClickTracker().registerClick(context);
+                  if (limitReached) {
+                    final result = await getBottomSheet(
+                        context,
+                        disableListGlow(
+                          child: bottomSheetSliderIcon(
+                            context: context,
+                            child: LimitReachedDialog(),
+                          ),
+                        ));
+
+                    if (result["value"] == "goToPurchase") {
+                      adManager.navigateToAdRemovalScreen(context);
+                    } else if (result["value"] == "videoCompleted") {
+                      // go to screen
+                      if (mounted) {
+                        if (text == translation(context).two_tr) {
+                          count = 2;
+                        } else if (text == translation(context).three_tr) {
+                          count = 3;
+                        } else {
+                          count = 4;
+                        }
+
+                        widget.pageController.jumpToPage(
+                            widget.pageController.page!.toInt() + 1);
+                      }
+                    } else if (result["value"] == "videoClosed") {
+                      // do nothing
+                    } else if (result["value"] == "errorOccurred") {
+                      // go to screen
+                    }
+                  } else {
+                    // go to screen
+                    if (mounted) {
+                      if (text == translation(context).two_tr) {
+                        count = 2;
+                      } else if (text == translation(context).three_tr) {
+                        count = 3;
+                      } else {
+                        count = 4;
+                      }
+
+                      widget.pageController
+                          .jumpToPage(widget.pageController.page!.toInt() + 1);
+                    }
+                  }
                 },
               ),
             )
@@ -264,26 +322,53 @@ class _TrackerScreenState extends State<TrackerScreen> {
               ),
             ),
             circleButton(context, Icons.arrow_forward_rounded, () async {
-              AppLovinMAX.isInterstitialReady(
-                      ApplovinAdSdk.instance.interstitialAdUnitID)
-                  .then((isReady) {
-                if (isReady!) {
-                  AppLovinMAX.showInterstitial(
-                      ApplovinAdSdk.instance.interstitialAdUnitID);
-                } else {
-                  debugPrint('Loading interstitial ad...');
-                  ApplovinAdSdk.instance.interstitialLoadState =
-                      AdLoadState.loading;
-                  AppLovinMAX.loadInterstitial(
-                      ApplovinAdSdk.instance.interstitialAdUnitID);
-                }
-              }).then((value) {
-                animationStart = false;
+              /// this logic is correct dont change it
+              if (!adManager.showingAds) {
+                // go to screen
+                if (mounted) {
+                  animationStart = false;
 
-                widget.pageController.nextPage(
-                    duration: const Duration(milliseconds: 100),
-                    curve: Curves.linearToEaseOut);
-              });
+                  widget.pageController
+                      .jumpToPage(widget.pageController.page!.toInt() + 1);
+                }
+                return; // return
+              }
+
+              bool limitReached = await AdClickTracker().registerClick(context);
+              if (limitReached) {
+                final result = await getBottomSheet(
+                    context,
+                    disableListGlow(
+                      child: bottomSheetSliderIcon(
+                        context: context,
+                        child: LimitReachedDialog(),
+                      ),
+                    ));
+
+                if (result["value"] == "goToPurchase") {
+                  adManager.navigateToAdRemovalScreen(context);
+                } else if (result["value"] == "videoCompleted") {
+                  // go to screen
+                  if (mounted) {
+                    animationStart = false;
+
+                    widget.pageController
+                        .jumpToPage(widget.pageController.page!.toInt() + 1);
+                  }
+                } else if (result["value"] == "videoClosed") {
+                  // do nothing
+                } else if (result["value"] == "errorOccurred") {
+                  // go to screen
+                }
+              } else {
+                // go to screen
+                if (mounted) {
+                  animationStart = false;
+
+                  widget.pageController
+                      .jumpToPage(widget.pageController.page!.toInt() + 1);
+                }
+              }
             }),
           ],
         )
@@ -323,7 +408,24 @@ class _ProximityModeState extends State<ProximityMode> {
   bool _isNear = false;
   late StreamSubscription<dynamic> _streamSubscription;
 
-  Future<void> listenSensor() async {
+  /// for light sensors
+  double? _initialLight;
+  final AmbientLight _ambientLight = AmbientLight(frontCamera: true);
+
+  void hiveListener() {
+    Hive.box(HiveProvider.box_auth).listenable(keys: ["reset"]).addListener(() {
+      if (mounted) {
+        setState(() {
+          sujood = 0;
+          rakaat = 0;
+        });
+
+        _startTimer();
+      }
+    });
+  }
+
+  Future<void> listenProximitySensor() async {
     try {
       _streamSubscription = ProximitySensor.events.listen((int event) async {
         if (event > 0 && _isNear) {
@@ -340,7 +442,7 @@ class _ProximityModeState extends State<ProximityMode> {
           });
           if ((sujood / 2) != widget.count) {
             Timer(Duration(seconds: HiveProvider.intervalSujood), () {
-              listenSensor();
+              listenProximitySensor();
             });
           } else {
             await getVibration();
@@ -350,30 +452,85 @@ class _ProximityModeState extends State<ProximityMode> {
     } catch (e) {}
   }
 
-  void hiveListener() {
-    Hive.box(HiveProvider.box_auth).listenable(keys: ["reset"]).addListener(() {
+  /// Captures the initial light sensor reading
+  void _captureInitialLight() {
+    _ambientLight.currentAmbientLight().then((value) {
+      _initialLight = value;
+      debugPrint("Initial light value captured: $_initialLight");
+
+      // Start listening to the light sensor events
+      _listenLightSensor();
+    });
+  }
+
+  /// Initiates listening on the light sensor for low-light events
+  void _listenLightSensor() {
+    _streamSubscription =
+        _ambientLight.ambientLightStream.listen((double lux) async {
+      if (_initialLight == null) return;
+
+      // When the current lux value is below 30% of the initial value
+      if (lux < _initialLight! * 0.3) {
+        setState(() {
+          sujood++;
+          if (sujood > 0 && sujood % 2 != 0) {
+            rakaat++;
+          }
+        });
+        debugPrint("Low light event detected: $lux, count: $sujood");
+        _streamSubscription.cancel();
+
+        // Stop if we've reached the set threshold
+        if ((sujood / 2) != widget.count) {
+          // Now wait for the light to recover above 80% of the initial value
+          Timer(Duration(seconds: HiveProvider.intervalSujood), () {
+            _waitForLightRecovery();
+          });
+        } else {
+          debugPrint("Threshold reached. Stopping light sensor listening.");
+          await getVibration();
+          return;
+        }
+      }
+    });
+  }
+
+  /// Waits until the light sensor reading recovers above 80%
+  /// of the initial light reading. After that, resumes low light listening.
+  void _waitForLightRecovery() {
+    _streamSubscription =
+        _ambientLight.ambientLightStream.listen((double lux) async {
+      if (_initialLight == null) return;
+      if (lux > _initialLight! * 0.8) {
+        debugPrint("Light recovered: $lux, resuming detection.");
+        _streamSubscription.cancel();
+        // Begin listening for the next low-light event
+        _listenLightSensor();
+      }
+    });
+  }
+
+  /// start timer when reset or entering the screen first time
+  void _startTimer() {
+    Timer(const Duration(seconds: 5), () {
       if (mounted) {
         setState(() {
-          sujood = 0;
-          rakaat = 0;
+          hideButtons = true;
         });
-        listenSensor();
+
+        // check which sensor to start
+        HiveProvider.proximityAvailable
+            ? listenProximitySensor()
+            : _captureInitialLight();
       }
     });
   }
 
   @override
   void initState() {
-    listenSensor();
     hiveListener();
     if (mounted) {
-      Timer(const Duration(seconds: 5), () {
-        if (mounted) {
-          setState(() {
-            hideButtons = true;
-          });
-        }
-      });
+      _startTimer();
     }
     super.initState();
   }
@@ -440,7 +597,7 @@ class _PocketModeState extends State<PocketMode> {
   bool hideButtons = false;
 
   Stream<SensorEvent>? streamAccelerometer;
-  late StreamSubscription<SensorEvent> _streamSubscription;
+  late StreamSubscription<SensorEvent>? _streamSubscription;
   late StreamController<int> _sensorController;
 
   Future<void> _start() async {
@@ -452,6 +609,7 @@ class _PocketModeState extends State<PocketMode> {
         interval: Sensors.SENSOR_DELAY_NORMAL,
       );
 
+      await _streamSubscription?.cancel();
       _streamSubscription = streamAccelerometer!.listen((SensorEvent event) {
         if (rakaat == widget.count) {
           return;
@@ -553,7 +711,7 @@ class _PocketModeState extends State<PocketMode> {
     Hive.box(HiveProvider.box_auth)
         .listenable(keys: ["reset"]).addListener(() async {
       if (mounted) {
-        _streamSubscription.cancel();
+        _streamSubscription?.cancel();
         setState(() {
           counter = 0;
           rakaat = 0;
@@ -575,8 +733,9 @@ class _PocketModeState extends State<PocketMode> {
   @override
   void initState() {
     _sensorController = StreamController<int>.broadcast();
+    _streamSubscription = Stream<SensorEvent>.empty().listen((event) {});
 
-    flutterTts.setLanguage(getLanguageByCountry(HiveProvider.locale));
+    flutterTts.setLanguage(getLanguageByCountry(HiveProvider.locale!));
 
     eventChannel.receiveBroadcastStream().listen((dynamic event) {
       switch (event) {
@@ -602,7 +761,7 @@ class _PocketModeState extends State<PocketMode> {
 
   @override
   void dispose() {
-    _streamSubscription.cancel();
+    _streamSubscription?.cancel();
     _sensorController.close();
     super.dispose();
   }

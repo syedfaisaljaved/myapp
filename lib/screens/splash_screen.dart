@@ -3,16 +3,17 @@ import 'dart:io';
 import 'package:animation_wrappers/animation_wrappers.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_sensors/flutter_sensors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:rakaat_tracker/model/remote_config.dart';
 import 'package:rakaat_tracker/screens/base_screen.dart';
-import 'package:rakaat_tracker/screens/choose_mode_screen.dart';
+import 'package:rakaat_tracker/screens/test_sensor.dart';
 import 'package:rakaat_tracker/screens/update_app_screen.dart';
 import 'package:rakaat_tracker/widgets/icon_path.dart';
-import 'package:rakaat_tracker/screens/intro_screens.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
@@ -38,8 +39,6 @@ class _SplashScreenState extends State<SplashScreen> {
         try {
           HiveProvider.compassAvailable =
               await SensorManager().isSensorAvailable(Sensors.MAGNETIC_FIELD);
-          HiveProvider.proximityAvailable =
-              await SensorManager().isSensorAvailable(8);
         } catch (e) {}
 
         RemoteConfigModel remoteConfig = await checkForAppUpdate();
@@ -64,11 +63,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 pageBuilder: (context, animation, secondaryAnimation) =>
                     HiveProvider.onBoardingCompleted
                         ? const BaseScreen()
-                        : HiveProvider.proximityAvailable
-                            ? const ChooseModeScreen()
-                            : const OnboardingScreens(
-                                mode: "PocketSense",
-                              ),
+                        : const TestSensor(initialTest: true,),
               ));
         }
       },
@@ -107,6 +102,11 @@ class _SplashScreenState extends State<SplashScreen> {
                   boxShape: NeumorphicBoxShape.path(IconProvider()),
                 ),
                 child: SvgPicture.asset(
+                  colorFilter: ColorFilter.mode(
+                      NeumorphicTheme.isUsingDark(context)
+                          ? NeumorphicTheme.currentTheme(context).accentColor
+                          : Color(HiveProvider.lightAccentColor),
+                      BlendMode.srcIn),
                   NeumorphicTheme.isUsingDark(context)
                       ? "assets/salat_icon_new_night.svg"
                       : "assets/salat_icon_new.svg",
@@ -146,4 +146,14 @@ class _SplashScreenState extends State<SplashScreen> {
       ),
     );
   }
+
+  // Platform messages are asynchronous, so we initialize in an async method.
+  Future<void> restorePurchases() async {
+    final restore = await Purchases.restorePurchases();
+
+    // final entitlements = restore.entitlements.active.isEmpty ?
+
+  }
+
 }
+

@@ -1,11 +1,12 @@
+import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
-import 'package:flutter_vibrate/flutter_vibrate.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:rakaat_tracker/ads/ad_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/screens/instructions_screen.dart';
-import 'package:rakaat_tracker/screens/intro_screens.dart';
+import 'package:rakaat_tracker/screens/manage_subscription_screen.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
 import 'package:rakaat_tracker/widgets/widgets.dart';
@@ -18,7 +19,32 @@ class Settings extends StatefulWidget {
   State<Settings> createState() => _SettingsState();
 }
 
-class _SettingsState extends State<Settings> {
+class _SettingsState extends State<Settings> with SingleTickerProviderStateMixin {
+  // used for night theme toggle
+  bool isCollapsed = HiveProvider.nightModeEnabled; // Toggle state
+
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: 300),
+      value: isCollapsed ? 0 : 1 // expanded
+    );
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
@@ -26,40 +52,20 @@ class _SettingsState extends State<Settings> {
       builder: (context, value, child) => ListView(
         shrinkWrap: true,
         children: [
-          ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            title: Text(
-              translation(context).night_mode_tr,
-              style: GoogleFonts.cairo(
-                fontSize: 19.sp,
-                fontWeight: FontWeight.bold,
-                color: teal800(context),
-              ),
-            ),
-            trailing: NeumorphicSwitch(
-              height: 24.sp,
-              style: NeumorphicSwitchStyle(
-                inactiveThumbColor: baseColor(context),
-                inactiveTrackColor: baseColor(context),
-                activeThumbColor: baseColor(context),
-                activeTrackColor: teal800(context),
-              ),
-              value: NeumorphicTheme.isUsingDark(context),
-              onChanged: (value) async {
-                // await getLightVibration();
+          _rakaatSettings(context),
+          if(!adManager.showingAds)_appSettings(context),
+          _manageSubscription(context),
+          _instructions(context),
+          _feedback(context)
+        ],
+      ),
+    );
+  }
 
-                if (context.mounted) {
-                  HiveProvider.nightModeEnabled =
-                      !NeumorphicTheme.isUsingDark(context);
-                  NeumorphicTheme.of(context)?.themeMode =
-                      NeumorphicTheme.isUsingDark(context)
-                          ? ThemeMode.light
-                          : ThemeMode.dark;
-                }
-              },
-            ),
-          ),
+  _rakaatSettings(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -179,6 +185,13 @@ class _SettingsState extends State<Settings> {
             indent: 20,
             endIndent: 20,
           ),
+        ],
+      );
+
+  _instructions(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           const SizedBox(
             height: 10,
           ),
@@ -210,7 +223,7 @@ class _SettingsState extends State<Settings> {
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               title: Text(
-                translation(context).proxi_tr,
+                HiveProvider.proximityAvailable ? translation(context).proxi_tr : translation(context).light_tr,
                 style: GoogleFonts.cairo(
                   fontSize: 19.sp,
                   fontWeight: FontWeight.bold,
@@ -277,13 +290,20 @@ class _SettingsState extends State<Settings> {
             indent: 20,
             endIndent: 20,
           ),
+        ],
+      );
+
+  _feedback(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           const SizedBox(
             height: 20,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              "Help Us Improve",
+              translation(context).help_improve_tr,
               style: GoogleFonts.cairo(
                 fontSize: 22.sp,
                 fontWeight: FontWeight.bold,
@@ -310,15 +330,16 @@ class _SettingsState extends State<Settings> {
                     Icons.feedback_rounded,
                     color: Color(0xFFD7D7CC),
                   ),
-                  const SizedBox(width: 8,),
+                  const SizedBox(
+                    width: 8,
+                  ),
                   Text(
-                    "Give Feedback",
+                    translation(context).give_feedback_tr,
                     style: GoogleFonts.cairo(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFFD7D7CC),
-                      height: 1.5
-                    ),
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFFD7D7CC),
+                        height: 1.5),
                   ),
                 ],
               ),
@@ -328,7 +349,341 @@ class _SettingsState extends State<Settings> {
             height: 50,
           ),
         ],
+      );
+
+  _appSettings(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(
+            height: 20,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  translation(context).theme,
+                  style: GoogleFonts.cairo(
+                    fontSize: 22.sp,
+                    fontWeight: FontWeight.bold,
+                    color: teal800(context),
+                  ),
+                ),
+                isCollapsed ? SizedBox.shrink() : NeumorphicButton(
+                  margin: EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(8),
+                  style: NeumorphicStyle(
+                    color: teal800(context),
+                    depth: 10,
+                    boxShape: NeumorphicBoxShape.circle(),
+                  ),
+                  child: Icon(
+                    Icons.refresh,
+                    size: 24,
+                    color: baseColor(context),
+                  ),
+                  onPressed: () {
+                    // reset color
+                    Color baseColor = Color(0xffe1ddd6);
+                    Color accentColor = Colors.teal.shade800;
+                    HiveProvider.lightBaseColor = baseColor.toInt();
+                    HiveProvider.lightAccentColor = accentColor.toInt();
+
+                    if (NeumorphicTheme.isUsingDark(context)) {
+                      debugPrint("set night to light theme");
+                      // set night theme
+                      HiveProvider.nightModeEnabled = false;
+                      NeumorphicTheme.of(context)?.themeMode = ThemeMode.light;
+                    }
+
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      // Update only the light theme, keep dark theme unchanged
+                      NeumorphicTheme.update(
+                        context,
+                        (theme) {
+                          debugPrint("update theme");
+                          if (NeumorphicTheme.isUsingDark(context)) {
+                            debugPrint("update night theme");
+                            return theme!;
+                          }
+
+                          debugPrint("update light theme");
+                          return NeumorphicThemeData(
+                            baseColor: baseColor,
+                            accentColor: accentColor,
+                            lightSource: LightSource.topLeft,
+                            depth: 10,
+                          );
+                        },
+                      );
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            contentPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            title: Text(
+              translation(context).night_mode_tr,
+              style: GoogleFonts.cairo(
+                fontSize: 19.sp,
+                fontWeight: FontWeight.bold,
+                color: teal800(context),
+              ),
+            ),
+            trailing: NeumorphicSwitch(
+              height: 24.sp,
+              style: NeumorphicSwitchStyle(
+                inactiveThumbColor: baseColor(context),
+                inactiveTrackColor: baseColor(context),
+                activeThumbColor: baseColor(context),
+                activeTrackColor: teal800(context),
+              ),
+              value: NeumorphicTheme.isUsingDark(context),
+              onChanged: (value) async {
+                // await getLightVibration();
+
+                if (context.mounted) {
+
+                  setState(() {
+                    isCollapsed = !NeumorphicTheme.isUsingDark(context);
+
+                    if (isCollapsed) {
+                      _controller.reverse(); // Collapse
+                    } else {
+                      _controller.forward(); // Expand
+                    }
+                  });
+
+                  HiveProvider.nightModeEnabled =
+                  !NeumorphicTheme.isUsingDark(context);
+                  NeumorphicTheme.of(context)?.themeMode =
+                  NeumorphicTheme.isUsingDark(context)
+                      ? ThemeMode.light
+                      : ThemeMode.dark;
+                }
+              },
+            ),
+          ),
+          SizeTransition(
+              sizeFactor: _animation, // Animates size from top down
+              axisAlignment: -1.0, // Ensures it shrinks from the top
+              child: ColorPickerApp()
+          ),
+          const SizedBox(
+            height: 30,
+          ),
+          Divider(
+            height: 10,
+            thickness: 1,
+            color: teal800(context),
+            indent: 20,
+            endIndent: 20,
+          ),
+        ],
+      );
+
+  _manageSubscription(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          contentPadding:
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          title: Text(
+            translation(context).manageSubscription,
+            style: GoogleFonts.cairo(
+              fontSize: 19.sp,
+              fontWeight: FontWeight.bold,
+              color: teal800(context),
+            ),
+          ),
+          trailing: Neumorphic(
+            margin: const EdgeInsets.all(4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            style: NeumorphicStyle(
+              color: baseColor(context),
+              depth: 5,
+              boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(5)),
+            ),
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              color: teal800(context),
+            ),
+          ),
+          onTap: () {
+            Navigator.push(
+              context,
+              CupertinoPageRoute(
+                builder: (context) => const ManageSubscriptionScreen(),
+              ),
+            );
+          },
+        ),
+        Divider(
+          height: 10,
+          thickness: 1,
+          color: teal800(context),
+          indent: 20,
+          endIndent: 20,
+        ),
+      ],
+    );
+  }
+}
+
+class ColorPickerApp extends StatefulWidget {
+  const ColorPickerApp({super.key});
+
+  @override
+  State<ColorPickerApp> createState() => _ColorPickerAppState();
+}
+
+class _ColorPickerAppState extends State<ColorPickerApp> {
+
+  void _openColorPicker(BuildContext context, bool isBGPicker) async {
+    await getBottomSheet(
+      context,
+      disableListGlow(
+        child: bottomSheetSliderIcon(
+          context: context,
+          child: colorPickerModalWidget(
+            context,
+            widget: ColorPicker(
+              onColorChanged: (Color selectedColor) {
+                if (NeumorphicTheme.isUsingDark(context)) {
+                  // set night theme to false
+                  HiveProvider.nightModeEnabled = false;
+                }
+
+                // Update HiveProvider based on picker type
+                if (isBGPicker) {
+                  HiveProvider.lightBaseColor = selectedColor.toInt();
+                } else {
+                  HiveProvider.lightAccentColor = selectedColor.toInt();
+                }
+
+                // Update only the light theme, keep dark theme unchanged
+                NeumorphicTheme.update(
+                  context,
+                  (theme) {
+                    if (NeumorphicTheme.isUsingDark(context)) return theme!;
+
+                    return NeumorphicThemeData(
+                      baseColor: isBGPicker
+                          ? selectedColor
+                          : NeumorphicTheme.currentTheme(context).baseColor,
+                      accentColor: isBGPicker
+                          ? NeumorphicTheme.currentTheme(context).accentColor
+                          : selectedColor,
+                      lightSource: LightSource.topLeft,
+                      depth: 10,
+                    );
+                  },
+                );
+
+                // Switch to light theme at last
+                // NeumorphicTheme.of(context)?.themeMode = ThemeMode.light;
+              },
+              width: 10.w,
+              height: 10.w,
+              borderRadius: 4,
+              spacing: 5,
+              runSpacing: 5,
+              // wheelDiameter: 50.w,
+              subheading:
+                  _colorPickerText(context, translation(context).color_shade_heading_tr),
+              heading: _colorPickerText(context, translation(context).select_color_heading_tr),
+              color: isBGPicker
+                  ? NeumorphicTheme.currentTheme(context).baseColor
+                  : NeumorphicTheme.currentTheme(context).accentColor,
+              pickersEnabled: const <ColorPickerType, bool>{
+                ColorPickerType.both: true,
+                ColorPickerType.primary: false,
+                ColorPickerType.accent: false,
+                ColorPickerType.bw: false,
+                ColorPickerType.custom: false,
+                ColorPickerType.wheel: false,
+              },
+            ),
+          ),
+        ),
       ),
+    );
+  }
+
+// Utility function to create styled text for the color picker
+  Text _colorPickerText(BuildContext context, String text) {
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: GoogleFonts.cairo(
+        fontWeight: FontWeight.bold,
+        color: teal800(context),
+        fontSize: 17.sp,
+      ),
+    );
+  }
+
+  // Call these instead of duplicate functions
+  void _openBGColorPicker(BuildContext context) =>
+      _openColorPicker(context, true);
+
+  void _openFontColorPicker(BuildContext context) =>
+      _openColorPicker(context, false);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          title: Text(
+            translation(context).background_color_tr,
+            style: GoogleFonts.cairo(
+              fontSize: 19.sp,
+              fontWeight: FontWeight.bold,
+              color: teal800(context),
+            ),
+          ),
+          trailing: NeumorphicFloatingActionButton(
+            mini: true,
+            onPressed: () => _openBGColorPicker(context),
+            style: NeumorphicStyle(
+                boxShape:
+                    NeumorphicBoxShape.roundRect(BorderRadius.circular(10)),
+                color: NeumorphicTheme.currentTheme(context).baseColor),
+            child: null,
+          ),
+        ),
+        ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          title: Text(
+            translation(context).font_color_tr,
+            style: GoogleFonts.cairo(
+              fontSize: 19.sp,
+              fontWeight: FontWeight.bold,
+              color: teal800(context),
+            ),
+          ),
+          trailing: NeumorphicFloatingActionButton(
+            mini: true,
+            onPressed: () => _openFontColorPicker(context),
+            style: NeumorphicStyle(
+                boxShape:
+                    NeumorphicBoxShape.roundRect(BorderRadius.circular(10)),
+                color: NeumorphicTheme.currentTheme(context).accentColor),
+            child: null,
+          ),
+        ),
+      ],
     );
   }
 }

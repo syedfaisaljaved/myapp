@@ -1,4 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:rakaat_tracker/util/color_const.dart';
+
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
 class HiveProvider {
   static initHive() async {
@@ -10,6 +14,28 @@ class HiveProvider {
     await Hive.openBox(box_bg);
   }
 
+  /// set app lang at start
+  static Future<void> setDeviceLang() async {
+    if (locale == null) {
+      Locale deviceLang = WidgetsBinding.instance.platformDispatcher.locale;
+      Locale matchedLocale = AppLocalizations.supportedLocales.firstWhere(
+        (locale) => locale.languageCode == deviceLang.languageCode,
+        // First try language match
+        orElse: () {
+          // If language is not found, try matching country code
+          return AppLocalizations.supportedLocales.firstWhere(
+            (locale) => locale.countryCode == deviceLang.countryCode,
+            orElse: () => const Locale('en'), // Default to English if no match
+          );
+        },
+      );
+
+      locale = matchedLocale.countryCode != null
+          ? '${matchedLocale.languageCode}_${matchedLocale.countryCode}'
+          : matchedLocale.languageCode;
+    }
+  }
+
   /// box variables
   static const box_auth = "auth";
   static const box_bg = "bg";
@@ -18,6 +44,7 @@ class HiveProvider {
   static const String _onBoardingCompleted = "on_boarding_completed";
   static const String _rakaatScreenAnim = "rakaat_screen_anim";
   static const String _proximityTestCompleted = "proximity_test";
+  static const String _lightSensorEnabled = "light_sensor_test";
   static const String _locale = "locale_set";
   static const String _mode = "mode";
   static const String _rakaatCounter = "rakaat_counter";
@@ -30,6 +57,10 @@ class HiveProvider {
   static const String _proximity = "proximity";
   static const String _dontShowDialog = "dont_show_dialog";
   static const String _dontShowCompassDialog = "dont_show_compass_dialog";
+  static const String _lightBaseColor = "light_base_color";
+  static const String _lightAccentColor = "light_accent_color";
+  static const String _clickCountKey = 'click_count';
+  static const String _lastResetTimeKey = 'last_reset_time';
 
   /// <-------------- setter and getter methods --------------->
 
@@ -48,11 +79,18 @@ class HiveProvider {
       Hive.box(box_auth).put(_rakaatScreenAnim, value);
 
   /// setter getter for proximity test
-  static bool get proximitySensorTextCompleted =>
+  static bool get proximitySensorTestCompleted =>
       Hive.box(box_auth).get(_proximityTestCompleted, defaultValue: false);
 
-  static set proximitySensorTextCompleted(bool value) =>
+  static set proximitySensorTestCompleted(bool value) =>
       Hive.box(box_auth).put(_proximityTestCompleted, value);
+
+  /// setter getter for light sensor
+  static bool get lightSensorEnabled =>
+      Hive.box(box_auth).get(_lightSensorEnabled, defaultValue: false);
+
+  static set lightSensorEnabled(bool value) =>
+      Hive.box(box_auth).put(_lightSensorEnabled, value);
 
   /// setter getter for night mode
   static bool get nightModeEnabled =>
@@ -83,11 +121,9 @@ class HiveProvider {
       Hive.box(box_auth).put(_hideRakaat, value);
 
   /// setter getter for reset
-  static bool get reset =>
-      Hive.box(box_auth).get(_reset, defaultValue: false);
+  static bool get reset => Hive.box(box_auth).get(_reset, defaultValue: false);
 
-  static set reset(bool value) =>
-      Hive.box(box_auth).put(_reset, value);
+  static set reset(bool value) => Hive.box(box_auth).put(_reset, value);
 
   /// setter getter for reset
   static bool get compassAvailable =>
@@ -118,14 +154,13 @@ class HiveProvider {
       Hive.box(box_auth).put(_dontShowCompassDialog, value);
 
   /// setter getter for locale
-  static String get locale =>
-      Hive.box(box_auth).get(_locale, defaultValue: "en");
+  static String? get locale =>
+      Hive.box(box_auth).get(_locale, defaultValue: null);
 
-  static set locale(String value) => Hive.box(box_auth).put(_locale, value);
+  static set locale(String? value) => Hive.box(box_auth).put(_locale, value);
 
   /// setter getter for mode
-  static String get mode =>
-      Hive.box(box_auth).get(_mode, defaultValue: "0");
+  static String get mode => Hive.box(box_auth).get(_mode, defaultValue: "0");
 
   static set mode(String value) => Hive.box(box_auth).put(_mode, value);
 
@@ -133,7 +168,8 @@ class HiveProvider {
   static int get rakaatCounter =>
       Hive.box(box_bg).get(_rakaatCounter, defaultValue: 0);
 
-  static set rakaatCounter(int value) => Hive.box(box_bg).put(_rakaatCounter, value);
+  static set rakaatCounter(int value) =>
+      Hive.box(box_bg).put(_rakaatCounter, value);
 
   /// get key name for rakaatCounter
   static get rakaatCounterKeyName => _rakaatCounter;
@@ -142,4 +178,31 @@ class HiveProvider {
     await Hive.box(box_auth).clear();
   }
 
+  /// setter getter for light theme basecolor
+  static int get lightBaseColor => Hive.box(box_auth)
+      .get(_lightBaseColor, defaultValue: Color(0xffe1ddd6).toInt());
+
+  static set lightBaseColor(int value) =>
+      Hive.box(box_auth).put(_lightBaseColor, value);
+
+  /// setter getter for light theme accentcolor
+  static int get lightAccentColor => Hive.box(box_auth)
+      .get(_lightAccentColor, defaultValue: Colors.teal.shade800.toInt());
+
+  static set lightAccentColor(int value) =>
+      Hive.box(box_auth).put(_lightAccentColor, value);
+
+  /// setter getter for click count
+  static int get clickCount => Hive.box(box_auth)
+      .get(_clickCountKey, defaultValue: 0);
+
+  static set clickCount(int value) =>
+      Hive.box(box_auth).put(_clickCountKey, value);
+
+  /// setter getter for last reset time
+  static int get lastResetTime => Hive.box(box_auth)
+      .get(_lastResetTimeKey, defaultValue: DateTime.now().millisecondsSinceEpoch);
+
+  static set lastResetTime(int value) =>
+      Hive.box(box_auth).put(_lastResetTimeKey, value);
 }

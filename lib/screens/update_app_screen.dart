@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter_neumorphic/flutter_neumorphic.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/model/remote_config.dart';
 import 'package:rakaat_tracker/screens/base_screen.dart';
