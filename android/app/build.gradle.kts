@@ -46,16 +46,22 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-//            proguardFiles(
-//                getDefaultProguardFile("proguard-android-optimize.txt"),
-//                "proguard-rules.pro"
-//            )
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = signingConfigs.getByName("release")
         }
     }
 
     dependencies {
         api("com.google.android.play:integrity:1.4.0")
+        // IronSource and required Google Play Services
+        api("com.google.android.gms:play-services-appset:16.0.2")
+        api("com.google.android.gms:play-services-ads-identifier:18.0.1")
+        api("com.google.android.gms:play-services-basement:18.3.0")
+        api("com.ironsource:adqualitysdk:7.23.3")
+        // Facebook Audience Network
         api("com.facebook.android:audience-network-sdk:6.19.0")
     }
 

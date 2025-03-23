@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.hardware.sensor.proximity"/>
     <uses-permission android:name="android.permission.BODY_SENSORS_BACKGROUND"/>
@@ -10,10 +11,14 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="com.android.vending.BILLING" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
 
     <application
         android:label="Rakaat Tracker"
         android:name="${applicationName}"
+        tools:replace="android:label"
         android:enableOnBackInvokedCallback="true"
         android:icon="@drawable/ic_launcher">
         <activity
@@ -57,10 +62,26 @@
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:stopWithTask="true" />
 
-        <!-- Add this meta-data tag for Facebook Audience Network -->
+        <!-- IronSource App Key -->
+        <meta-data
+            android:name="com.ironsource.sdk.appKey"
+            android:value="2174313cd"/>
+            
+        <!-- Facebook Audience Network settings -->
         <meta-data
             android:name="com.facebook.sdk.ApplicationId"
-            android:value="693872578130753"/>
+            android:value="693872578130753" />
+            
+        <!-- Required for Facebook mediation -->
+        <meta-data
+            android:name="com.facebook.sdk.AutoLogAppEventsEnabled"
+            android:value="true"/>
+            
+        <!-- Required provider for Facebook Audience Network -->
+        <provider
+            android:name="com.facebook.ads.AudienceNetworkContentProvider"
+            android:authorities="${applicationId}.AudienceNetworkContentProvider"
+            android:exported="false" />
 
     </application>
     <queries>

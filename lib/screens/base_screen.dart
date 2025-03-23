@@ -4,17 +4,16 @@ import 'dart:io';
 
 import 'package:advanced_in_app_review/advanced_in_app_review.dart';
 import 'package:delayed_display/delayed_display.dart';
-import 'package:facebook_audience_network/facebook_audience_network.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/ads/ad_click_tracker.dart';
 import 'package:rakaat_tracker/ads/ad_manager.dart';
+import 'package:rakaat_tracker/ads/ironsource_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
 import 'package:rakaat_tracker/main.dart';
-import 'package:rakaat_tracker/ads/facebook_audience.dart';
 import 'package:rakaat_tracker/widgets/no_proximity_sensor.dart';
 import 'package:rakaat_tracker/screens/qibla_direction.dart';
 import 'package:rakaat_tracker/screens/rakaat_tracker_screen.dart';
@@ -197,10 +196,8 @@ class _BaseScreenState extends State<BaseScreen> {
                                     buttonNeumorphicStyle(pressedButton == 1),
                                 onPressed: () async {
                                   if (adManager.showingAds) {
-                                    final audience =
-                                        AudienceNetworkManager.instance;
-                                    await audience.loadInterstitialAd();
-                                    audience.showInterstitialAdLoaded();
+                                    await IronSourceManager.instance
+                                        .showInterstitialAd();
                                   }
 
                                   if (mounted) {
@@ -238,10 +235,8 @@ class _BaseScreenState extends State<BaseScreen> {
                                     buttonNeumorphicStyle(pressedButton == 2),
                                 onPressed: () async {
                                   if (adManager.showingAds) {
-                                    final audience =
-                                        AudienceNetworkManager.instance;
-                                    await audience.loadInterstitialAd();
-                                    audience.showInterstitialAdLoaded();
+                                    await IronSourceManager.instance
+                                        .showInterstitialAd();
                                   }
 
                                   if (mounted) {
@@ -279,10 +274,8 @@ class _BaseScreenState extends State<BaseScreen> {
                                     buttonNeumorphicStyle(pressedButton == 3),
                                 onPressed: () async {
                                   if (adManager.showingAds) {
-                                    final audience =
-                                        AudienceNetworkManager.instance;
-                                    await audience.loadInterstitialAd();
-                                    audience.showInterstitialAdLoaded();
+                                    await IronSourceManager.instance
+                                        .showInterstitialAd();
                                   }
 
                                   if (mounted) {
@@ -318,9 +311,25 @@ class _BaseScreenState extends State<BaseScreen> {
                   initialData: adManager.showingAds,
                   builder: (context, snapshot) {
                     final showingAds = snapshot.data ?? true;
-                    return showingAds
-                        ? AudienceNetworkManager.instance.bannerAd()
-                        : SizedBox.shrink();
+                    if (showingAds) {
+                      // Set context and create banner with placement
+                      IronSourceManager.instance.setContext(context);
+                      final bannerView = IronSourceManager.instance
+                          .createBanner("home_screen");
+
+                      if (bannerView != null) {
+                        // Return the actual banner view widget
+                        return Container(
+                          height: 50,
+                          child: bannerView,
+                        );
+                      } else {
+                        // Fallback if banner creation failed
+                        return Container(height: 50);
+                      }
+                    } else {
+                      return SizedBox.shrink();
+                    }
                   })
           ],
         ),
@@ -375,9 +384,8 @@ class _BaseScreenState extends State<BaseScreen> {
                             .whenComplete(() async {
                           /// dont show ad is if paid user
                           if (adManager.showingAds) {
-                            final audience = AudienceNetworkManager.instance;
-                            await audience.loadInterstitialAd();
-                            audience.showInterstitialAdLoaded();
+                            await IronSourceManager.instance
+                                .showInterstitialAd();
                           }
 
                           if (mounted) {
@@ -412,9 +420,10 @@ class _BaseScreenState extends State<BaseScreen> {
                       if (context.mounted) {
                         await getBottomSheet(context, getModeWidget())
                             .whenComplete(() async {
-                          final audience = AudienceNetworkManager.instance;
-
-                          audience.showInterstitialAdLoaded();
+                          if (adManager.showingAds) {
+                            await IronSourceManager.instance
+                                .showInterstitialAd();
+                          }
                           if (mounted) {
                             HiveProvider.mode = _selectedMode;
                           }

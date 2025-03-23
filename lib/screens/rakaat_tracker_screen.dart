@@ -14,7 +14,6 @@ import 'package:rakaat_tracker/ads/ad_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
 import 'package:rakaat_tracker/util/constants.dart';
-import 'package:rakaat_tracker/ads/facebook_audience.dart';
 import 'package:rakaat_tracker/widgets/icon_path.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
