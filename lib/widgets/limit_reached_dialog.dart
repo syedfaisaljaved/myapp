@@ -1,7 +1,5 @@
-// widgets/limit_reached_dialog.dart
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:rakaat_tracker/ads/ad_click_tracker.dart';
 import 'package:rakaat_tracker/ads/ironsource_manager.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
@@ -27,7 +25,7 @@ class _LimitReachedDialogState extends State<LimitReachedDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            "Your free usage limit reached",
+            translation(context).limit_reached_title_tr,
             style: GoogleFonts.cairo(
                 fontSize: 18.sp,
                 fontWeight: FontWeight.w900,
@@ -40,7 +38,7 @@ class _LimitReachedDialogState extends State<LimitReachedDialog> {
           // Watch Ad Option
           RadioListTile<int>(
             title: Text(
-              "Watch a 30-second to continue",
+              translation(context).watch_ad_option_tr,
               style: GoogleFonts.cairo(
                   fontWeight: FontWeight.w700, color: teal800(context)),
             ),
@@ -56,7 +54,7 @@ class _LimitReachedDialogState extends State<LimitReachedDialog> {
           // Subscribe Option
           RadioListTile<int>(
             title: Text(
-              "Subscribe for unlimited access",
+              translation(context).subscribe_option_tr,
               style: GoogleFonts.cairo(
                   fontWeight: FontWeight.w700, color: teal800(context)),
             ),
@@ -111,13 +109,16 @@ class _LimitReachedDialogState extends State<LimitReachedDialog> {
                   if (_selectedOption == 0) {
                     // watch ad
                     IronSourceManager.instance.showRewardedVideoAd(
-                      onVideoComplete: () {
+                      onComplete: () {
+                        debugPrint("Ad completed with reward");
                         Navigator.pop(context, {"value": "videoCompleted"});
                       },
-                      onError: (_) {
+                      onError: (error) {
+                        debugPrint("Ad error: $error");
                         Navigator.pop(context, {"value": "errorOccurred"});
                       },
-                      onVideoClosed: () {
+                      onClosed: () {
+                        debugPrint("Ad closed without reward");
                         Navigator.pop(context, {"value": "videoClosed"});
                       },
                     );
@@ -127,7 +128,7 @@ class _LimitReachedDialogState extends State<LimitReachedDialog> {
                   }
                 },
                 child: Text(
-                  "Continue",
+                  translation(context).continue_tr,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.cairo(
                       fontWeight: FontWeight.bold,

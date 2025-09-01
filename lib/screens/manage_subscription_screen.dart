@@ -295,7 +295,6 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen>
         ),
         leading: sizedActionWidget(
           child: NeumorphicButton(
-            tooltip: 'Back',
             padding: buttonPadding(),
             style: NeumorphicStyle(
                 color: baseColor(context),

@@ -39,7 +39,7 @@ class AdClickTracker {
   void _checkAndResetForNewDay() {
     final now = DateTime.now();
     final lastResetDate =
-        DateTime.fromMillisecondsSinceEpoch(HiveProvider.lastResetTime);
+        DateTime.fromMillisecondsSinceEpoch(HiveProvider.lastResetTime!);
 
     if (now.difference(lastResetDate) > Duration(days: 1)) {
       // More than 1 day has passed

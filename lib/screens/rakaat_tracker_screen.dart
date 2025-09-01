@@ -12,8 +12,6 @@ import 'package:proximity_sensor/proximity_sensor.dart';
 import 'package:rakaat_tracker/ads/ad_click_tracker.dart';
 import 'package:rakaat_tracker/ads/ad_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
-import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
-import 'package:rakaat_tracker/util/constants.dart';
 import 'package:rakaat_tracker/widgets/icon_path.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
@@ -53,13 +51,19 @@ class _TrackerScreenState extends State<TrackerScreen> {
       controller: widget.pageController,
       children: [
         FrontScreen(context),
-        if (HiveProvider.mode == "0")
-          ProximityMode(
+        if (HiveProvider.mode == "0") // 0 is for proxi sense/ if proxi sense not available then 0 is for light sense
+          ProximityOrLightMode(
             count: count,
+            isLightMode: !HiveProvider.proximityAvailable,
           ),
-        if (HiveProvider.mode == "1")
+        if (HiveProvider.mode == "1") // 1 is for pocket sense
           PocketMode(
             count: count,
+          ),
+        if (HiveProvider.mode == "2") // 2 is for light sense
+          ProximityOrLightMode(
+            count: count,
+            isLightMode: true,
           ),
       ],
     );
@@ -160,7 +164,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
                 context: context,
                 text: text,
                 onPressed: () async {
-                  if (adManager.showingAds) {
+                  if (!adManager.showingAds) {
                     // go to screen
                     if (mounted) {
                       if (text == translation(context).two_tr) {
@@ -179,6 +183,8 @@ class _TrackerScreenState extends State<TrackerScreen> {
 
                   bool limitReached =
                       await AdClickTracker().registerClick(context);
+                  debugPrint("limitreached? $limitReached");
+
                   if (limitReached) {
                     final result = await getBottomSheet(
                         context,
@@ -189,9 +195,14 @@ class _TrackerScreenState extends State<TrackerScreen> {
                           ),
                         ));
 
+                    if(result == null) {
+                      return;
+                    }
+
                     if (result["value"] == "goToPurchase") {
                       adManager.navigateToAdRemovalScreen(context);
-                    } else if (result["value"] == "videoCompleted") {
+                    }
+                    else if ((result["value"] == "videoCompleted") || (result["value"] == "errorOccurred")) {
                       // go to screen
                       if (mounted) {
                         if (text == translation(context).two_tr) {
@@ -205,10 +216,9 @@ class _TrackerScreenState extends State<TrackerScreen> {
                         widget.pageController.jumpToPage(
                             widget.pageController.page!.toInt() + 1);
                       }
-                    } else if (result["value"] == "videoClosed") {
+                    }
+                    else if (result["value"] == "videoClosed") {
                       // do nothing
-                    } else if (result["value"] == "errorOccurred") {
-                      // go to screen
                     }
                   } else {
                     // go to screen
@@ -221,6 +231,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
                         count = 4;
                       }
 
+                      debugPrint("page now: ${widget.pageController.page!.toInt() + 1}");
                       widget.pageController
                           .jumpToPage(widget.pageController.page!.toInt() + 1);
                     }
@@ -386,26 +397,28 @@ class _TrackerScreenState extends State<TrackerScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 16));
 }
 
-class ProximityMode extends StatefulWidget {
-  const ProximityMode({
-    Key? key,
+class ProximityOrLightMode extends StatefulWidget {
+  const ProximityOrLightMode({
+    super.key,
     required this.count,
-  }) : super(key: key);
+    required this.isLightMode
+  });
 
   final int count;
+  final bool isLightMode;
 
   @override
-  State<ProximityMode> createState() => _ProximityModeState();
+  State<ProximityOrLightMode> createState() => _ProximityOrLightModeState();
 }
 
-class _ProximityModeState extends State<ProximityMode> {
+class _ProximityOrLightModeState extends State<ProximityOrLightMode> {
   int sujood = 0;
   int rakaat = 0;
 
   bool hideButtons = false;
 
   bool _isNear = false;
-  late StreamSubscription<dynamic> _streamSubscription;
+  StreamSubscription<dynamic>? _streamSubscription;
 
   /// for light sensors
   double? _initialLight;
@@ -425,6 +438,7 @@ class _ProximityModeState extends State<ProximityMode> {
   }
 
   Future<void> listenProximitySensor() async {
+    debugPrint("starting proximity sensors");
     try {
       _streamSubscription = ProximitySensor.events.listen((int event) async {
         if (event > 0 && _isNear) {
@@ -432,7 +446,7 @@ class _ProximityModeState extends State<ProximityMode> {
         }
         _isNear = (event > 0) ? true : false;
         if (_isNear && mounted) {
-          await _streamSubscription.cancel();
+          await _streamSubscription?.cancel();
           setState(() {
             sujood++;
             if (sujood > 0 && sujood % 2 != 0) {
@@ -453,6 +467,7 @@ class _ProximityModeState extends State<ProximityMode> {
 
   /// Captures the initial light sensor reading
   void _captureInitialLight() {
+    debugPrint("starting light sensors");
     _ambientLight.currentAmbientLight().then((value) {
       _initialLight = value;
       debugPrint("Initial light value captured: $_initialLight");
@@ -477,7 +492,7 @@ class _ProximityModeState extends State<ProximityMode> {
           }
         });
         debugPrint("Low light event detected: $lux, count: $sujood");
-        _streamSubscription.cancel();
+        _streamSubscription?.cancel();
 
         // Stop if we've reached the set threshold
         if ((sujood / 2) != widget.count) {
@@ -502,7 +517,7 @@ class _ProximityModeState extends State<ProximityMode> {
       if (_initialLight == null) return;
       if (lux > _initialLight! * 0.8) {
         debugPrint("Light recovered: $lux, resuming detection.");
-        _streamSubscription.cancel();
+        _streamSubscription?.cancel();
         // Begin listening for the next low-light event
         _listenLightSensor();
       }
@@ -518,9 +533,8 @@ class _ProximityModeState extends State<ProximityMode> {
         });
 
         // check which sensor to start
-        HiveProvider.proximityAvailable
-            ? listenProximitySensor()
-            : _captureInitialLight();
+        widget.isLightMode
+            ? _captureInitialLight() : listenProximitySensor();
       }
     });
   }
@@ -529,14 +543,16 @@ class _ProximityModeState extends State<ProximityMode> {
   void initState() {
     hiveListener();
     if (mounted) {
-      _startTimer();
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        _startTimer();
+      });
     }
     super.initState();
   }
 
   @override
   void dispose() {
-    _streamSubscription.cancel();
+    _streamSubscription?.cancel();
     super.dispose();
   }
 

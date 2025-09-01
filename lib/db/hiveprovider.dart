@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import '../flutter_gen/gen_l10n/app_localizations.dart';
+
 
 class HiveProvider {
   static initHive() async {
@@ -200,9 +201,9 @@ class HiveProvider {
       Hive.box(box_auth).put(_clickCountKey, value);
 
   /// setter getter for last reset time
-  static int get lastResetTime => Hive.box(box_auth)
-      .get(_lastResetTimeKey, defaultValue: DateTime.now().millisecondsSinceEpoch);
+  static int? get lastResetTime => Hive.box(box_auth)
+      .get(_lastResetTimeKey, defaultValue: null);
 
-  static set lastResetTime(int value) =>
+  static set lastResetTime(int? value) =>
       Hive.box(box_auth).put(_lastResetTimeKey, value);
 }

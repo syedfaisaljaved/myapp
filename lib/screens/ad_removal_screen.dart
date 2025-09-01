@@ -76,7 +76,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
-            'Purchase failed: ${e.message}',
+            '${translation(context).purchase_failed_tr}: ${e.message}',
             style: GoogleFonts.cairo(color: teal800(context)),
           )),
         );
@@ -114,7 +114,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-        'Error restoring purchases: $e',
+        '${translation(context).error_restoring_purchases_tr}: $e',
         style: GoogleFonts.cairo(color: teal800(context)),
       )));
     }
@@ -125,7 +125,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          'No Purchases Found',
+          translation(context).no_purchases_found_tr,
           style: GoogleFonts.cairo(
             color: teal800(context),
           ),
@@ -136,18 +136,18 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'We couldn\'t find any previous purchases linked to this account.',
+              translation(context).no_purchases_found_message_tr,
               style: GoogleFonts.cairo(fontSize: 16, color: teal800(context)),
             ),
             SizedBox(height: 12),
-            Text('Please check that:',
+            Text(translation(context).please_check_that_tr,
                 style: GoogleFonts.cairo(color: teal800(context))),
             SizedBox(height: 8),
-            Text('• You\'re signed in with the correct account',
+            Text(translation(context).signed_in_correct_account_tr,
                 style: GoogleFonts.cairo(color: teal800(context))),
-            Text('• You\'ve made a purchase previously',
+            Text(translation(context).made_purchase_previously_tr,
                 style: GoogleFonts.cairo(color: teal800(context))),
-            Text('• Your purchase wasn\'t refunded',
+            Text(translation(context).purchase_not_refunded_tr,
                 style: GoogleFonts.cairo(color: teal800(context))),
           ],
         ),
@@ -155,7 +155,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child:
-                Text('OK', style: GoogleFonts.cairo(color: teal800(context))),
+                Text(translation(context).okay_tr, style: GoogleFonts.cairo(color: teal800(context))),
           ),
         ],
       ),
@@ -213,12 +213,12 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('No purchase options available',
+            Text(translation(context).no_purchase_options_available_tr,
                 style: GoogleFonts.cairo(color: teal800(context))),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _loadPackages,
-              child: Text('Try Again',
+              child: Text(translation(context).tryAgain,
                   style: GoogleFonts.cairo(color: teal800(context))),
             ),
           ],
@@ -250,7 +250,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
                 // Title
                 Center(
                   child: Text(
-                    'Go Premium\nEnjoy Your App Without Ads',
+                    translation(context).go_premium.replaceAll('\\n', '\n'),
                     style: GoogleFonts.cairo(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -268,7 +268,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
 
                 // Package options
                 Text(
-                  'Select a Plan:',
+                  translation(context).select_plan_tr,
                   style: GoogleFonts.cairo(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -295,7 +295,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
                 child: NeumorphicButton(
                   onPressed: _restorePurchases,
                   child: Text(
-                    'Restore Purchase',
+                    translation(context).restore_purchase_tr,
                     style: GoogleFonts.cairo(color: teal800(context)),
                   ),
                 ),
@@ -312,10 +312,10 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
 
   List<Widget> _buildBenefitsList() {
     final benefits = [
-      'No interruptions while using the app',
-      'Cleaner interface without Ads',
-      'Custom Themes with Night mode',
-      'Support the developers',
+      translation(context).no_interruptions_tr,
+      translation(context).cleaner_interface_tr,
+      translation(context).custom_themes_tr,
+      translation(context).support_developers_tr,
     ];
 
     return benefits.map((benefit) {
@@ -347,19 +347,19 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
     String durationString;
     switch (package.packageType) {
       case PackageType.monthly:
-        durationString = 'Monthly';
+        durationString = translation(context).monthly;
         break;
       case PackageType.annual:
-        durationString = 'Annual';
+        durationString = translation(context).annual;
         break;
       case PackageType.weekly:
-        durationString = 'Weekly';
+        durationString = translation(context).weekly_tr;
         break;
       case PackageType.lifetime:
-        durationString = 'Lifetime';
+        durationString = translation(context).lifetime_tr;
         break;
       default:
-        durationString = 'Subscription';
+        durationString = translation(context).subscription;
     }
 
     return Padding(
@@ -404,7 +404,7 @@ class _AdRemovalScreenState extends State<AdRemovalScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        'SAVE 50%',
+                        translation(context).save_percentage_tr,
                         style: GoogleFonts.cairo(
                           color: teal800(context),
                           fontWeight: FontWeight.bold,

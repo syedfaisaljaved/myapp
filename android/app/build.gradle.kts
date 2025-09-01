@@ -60,9 +60,15 @@ android {
         api("com.google.android.gms:play-services-appset:16.0.2")
         api("com.google.android.gms:play-services-ads-identifier:18.0.1")
         api("com.google.android.gms:play-services-basement:18.3.0")
-        api("com.ironsource:adqualitysdk:7.23.3")
         // Facebook Audience Network
         api("com.facebook.android:audience-network-sdk:6.19.0")
+        api("com.unity3d.ads-mediation:mediation-sdk:8.7.0")
+        api("com.unity3d.ads-mediation:adquality-sdk:7.23.3")
+
+        // Add Facebook Network
+        api("com.unity3d.ads-mediation:facebook-adapter:4.3.49")
+        api("com.facebook.android:audience-network-sdk:6.19.0")
+
     }
 
 }

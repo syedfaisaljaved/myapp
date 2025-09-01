@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:rakaat_tracker/ads/ad_click_tracker.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:rakaat_tracker/ads/ad_manager.dart';
 import 'package:rakaat_tracker/ads/ironsource_manager.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
@@ -18,12 +18,13 @@ import 'package:rakaat_tracker/widgets/no_proximity_sensor.dart';
 import 'package:rakaat_tracker/screens/qibla_direction.dart';
 import 'package:rakaat_tracker/screens/rakaat_tracker_screen.dart';
 import 'package:rakaat_tracker/screens/settings.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
 import 'package:rakaat_tracker/widgets/limit_reached_dialog.dart';
 import 'package:rakaat_tracker/widgets/widgets.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
+
+import '../flutter_gen/gen_l10n/app_localizations.dart';
 
 class BaseScreen extends StatefulWidget {
   const BaseScreen({super.key});
@@ -44,8 +45,6 @@ class _BaseScreenState extends State<BaseScreen> {
 
   @override
   void initState() {
-    /// in app purchase
-
     /// in app review
     try {
       AdvancedInAppReview()
@@ -61,6 +60,7 @@ class _BaseScreenState extends State<BaseScreen> {
     _pageController = PageController();
     _screenController = PageController();
     _pageController.addListener(() {
+      debugPrint("pageController listener called");
       if (_pageController.hasClients &&
           (_pageController.page ?? 0) == 0 &&
           hideEverything) {
@@ -95,6 +95,10 @@ class _BaseScreenState extends State<BaseScreen> {
     }
 
     super.initState();
+    // Set context for banner ads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      IronSourceManager.instance.setContext(context);
+    });
   }
 
   @override
@@ -103,6 +107,7 @@ class _BaseScreenState extends State<BaseScreen> {
     _translationController.close();
     _pageController.dispose();
     _screenController.dispose();
+    IronSourceManager.instance.dispose();
     super.dispose();
   }
 
@@ -306,31 +311,7 @@ class _BaseScreenState extends State<BaseScreen> {
                     }),
             if ((HiveProvider.mode == "0" && !hideEverything) ||
                 HiveProvider.mode == "1")
-              StreamBuilder<bool>(
-                  stream: adManager.adStatusStream,
-                  initialData: adManager.showingAds,
-                  builder: (context, snapshot) {
-                    final showingAds = snapshot.data ?? true;
-                    if (showingAds) {
-                      // Set context and create banner with placement
-                      IronSourceManager.instance.setContext(context);
-                      final bannerView = IronSourceManager.instance
-                          .createBanner("home_screen");
-
-                      if (bannerView != null) {
-                        // Return the actual banner view widget
-                        return Container(
-                          height: 50,
-                          child: bannerView,
-                        );
-                      } else {
-                        // Fallback if banner creation failed
-                        return Container(height: 50);
-                      }
-                    } else {
-                      return SizedBox.shrink();
-                    }
-                  })
+              _buildBannerAd()
           ],
         ),
       ),
@@ -632,6 +613,15 @@ class _BaseScreenState extends State<BaseScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildBannerAd() {
+    return Container(
+      alignment: Alignment.center,
+      width: double.infinity,
+      height: 50,
+      child: IronSourceManager.instance.createBanner(context),
     );
   }
 }

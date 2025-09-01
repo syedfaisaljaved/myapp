@@ -1,14 +1,10 @@
 import 'dart:io';
 
 import 'package:animation_wrappers/animation_wrappers.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_sensors/flutter_sensors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:rakaat_tracker/model/remote_config.dart';
 import 'package:rakaat_tracker/screens/base_screen.dart';
 import 'package:rakaat_tracker/screens/test_sensor.dart';
@@ -31,6 +27,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   void initState() {
+    /// called to set a date when the app is run first time
+    HiveProvider.lastResetTime ??= DateTime.now().millisecondsSinceEpoch;
+
     Future.delayed(
       const Duration(milliseconds: 1500),
       () async {
@@ -145,14 +144,6 @@ class _SplashScreenState extends State<SplashScreen> {
         ),
       ),
     );
-  }
-
-  // Platform messages are asynchronous, so we initialize in an async method.
-  Future<void> restorePurchases() async {
-    final restore = await Purchases.restorePurchases();
-
-    // final entitlements = restore.entitlements.active.isEmpty ?
-
   }
 
 }

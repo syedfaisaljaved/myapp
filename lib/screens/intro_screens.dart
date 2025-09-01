@@ -42,7 +42,7 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
         textColor: baseColor(context),
       ),
     ];
-    } else {
+    } else if(widget.mode == "1") {
       pages = [
         PageData(
           icon: "assets/pocket mode.svg",
@@ -53,6 +53,21 @@ class _OnboardingScreensState extends State<OnboardingScreens> {
         PageData(
           icon: "assets/phone_speaker.svg",
           title: translation(context).mode_1_title_2_tr,
+          bgColor: teal800(context),
+          textColor: baseColor(context),
+        ),
+      ];
+    } else {
+      pages = [
+        PageData(
+          icon: "assets/prayer_mat.svg",
+          title: translation(context).mode_0_title_1_tr,
+          bgColor: baseColor(context),
+          textColor: teal800(context),
+        ),
+        PageData(
+          icon: "assets/phone_below_chin.svg",
+          title: translation(context).mode_0_title_2_tr,
           bgColor: teal800(context),
           textColor: baseColor(context),
         ),

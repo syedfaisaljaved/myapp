@@ -1,24 +1,15 @@
 {
-  "ar": [
-    "instructions_tr"
+  "de": [
+    "limit_reached_title_tr",
+    "watch_ad_option_tr",
+    "subscribe_option_tr",
+    "continue_tr"
   ],
 
-  "bn": [
-    "okay_tr"
-  ],
-
-  "hi": [
-    "instructions_tr",
-    "mode_0_title_1_tr",
-    "mode_1_title_1_tr",
-    "mode_1_step2_tr",
-    "mode_1_step3_tr",
-    "mode_0_step2_tr",
-    "mode_0_step3_tr"
-  ],
-
-  "id": [
-    "sujood_tr",
-    "okay_tr"
+  "fil": [
+    "limit_reached_title_tr",
+    "watch_ad_option_tr",
+    "subscribe_option_tr",
+    "continue_tr"
   ]
 }

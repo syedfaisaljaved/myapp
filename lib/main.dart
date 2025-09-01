@@ -9,11 +9,12 @@ import 'package:rakaat_tracker/ads/ironsource_manager.dart';
 import 'package:rakaat_tracker/firebase_options.dart';
 import 'package:rakaat_tracker/db/hiveprovider.dart';
 import 'package:rakaat_tracker/in-app-purchase/revenuecat_service.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:rakaat_tracker/screens/splash_screen.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:facebook_audience_network/facebook_audience_network.dart';
+
+import 'flutter_gen/gen_l10n/app_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

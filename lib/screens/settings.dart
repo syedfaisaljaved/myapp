@@ -214,8 +214,8 @@ class _SettingsState extends State<Settings> with SingleTickerProviderStateMixin
                   Navigator.push(
                       context,
                       CupertinoPageRoute(
-                        builder: (context) => const InstructionsScreen(
-                          proxiSense: true,
+                        builder: (context) => InstructionsScreen(
+                          mode: HiveProvider.proximityAvailable ? "proxi" : "light",
                         ),
                       ));
                 }
@@ -252,7 +252,7 @@ class _SettingsState extends State<Settings> with SingleTickerProviderStateMixin
                       context,
                       CupertinoPageRoute(
                         builder: (context) => const InstructionsScreen(
-                          proxiSense: false,
+                          mode: "pocket",
                         ),
                       ));
                 }
@@ -261,6 +261,43 @@ class _SettingsState extends State<Settings> with SingleTickerProviderStateMixin
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               title: Text(
                 translation(context).pocket_tr,
+                style: GoogleFonts.cairo(
+                  fontSize: 19.sp,
+                  fontWeight: FontWeight.bold,
+                  color: teal800(context),
+                ),
+              ),
+              trailing: Neumorphic(
+                margin: const EdgeInsets.all(4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                style: NeumorphicStyle(
+                    color: baseColor(context),
+                    depth: 5,
+                    boxShape:
+                        NeumorphicBoxShape.roundRect(BorderRadius.circular(5))),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  color: teal800(context),
+                ),
+              )),
+          if(HiveProvider.proximityAvailable) ListTile(
+              onTap: () async {
+                // await getLightVibration();
+
+                if (context.mounted) {
+                  Navigator.push(
+                      context,
+                      CupertinoPageRoute(
+                        builder: (context) => const InstructionsScreen(
+                          mode: "light",
+                        ),
+                      ));
+                }
+              },
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              title: Text(
+                translation(context).light_tr,
                 style: GoogleFonts.cairo(
                   fontSize: 19.sp,
                   fontWeight: FontWeight.bold,

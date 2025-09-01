@@ -1,125 +1,145 @@
 // ads/ironsource_manager.dart
-import 'package:facebook_audience_network/facebook_audience_network.dart';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:facebook_audience_network/facebook_audience_network.dart';
 import 'package:ironsource_mediation/ironsource_mediation.dart';
+import 'package:app_tracking_transparency/app_tracking_transparency.dart';
 
-class IronSourceManager {
-  // Private constructor for singleton
-  IronSourceManager._privateConstructor() {
+class IronSourceManager with LevelPlayInitListener, ImpressionDataListener {
+  // singleton boilerplate
+  IronSourceManager._() {
     _initializeAdObjects();
   }
-
-  // Singleton instance
-  static final IronSourceManager _instance =
-      IronSourceManager._privateConstructor();
-
-  // Getter to access the singleton instance
+  static final IronSourceManager _instance = IronSourceManager._();
   static IronSourceManager get instance => _instance;
 
-  // App key - Replace with your actual IronSource app key
-  final String _appKey = "1ad8f3855";
+  // Production App Key - replace with your actual production key
+  static const String _productionAppKey = '2174313cd'; // Replace with your actual production app key
 
-  // Ad Unit IDs - Replace with your actual ad unit IDs
-  final String _bannerAdUnitId = "o46qxdu3fphykapn";
-  final String _interstitialAdUnitId = "yqmt5n6lfoc9n3wp";
-  final String _rewardedAdUnitId = "bankt56wlibnooyq";
+  // Production ad unit IDs - replace with your actual production IDs
+  static const String _productionBannerAdUnitId = 'o46qxdu3fphykapn'; // Replace with your actual banner ID
+  static const String _productionInterstitialAdUnitId = 'yqmt5n6lfoc9n3wp'; // Replace with your actual interstitial ID
+  static const String _productionRewardedAdUnitId = 'bankt56wlibnooyq'; // Replace with your actual rewarded ID
 
-  // Facebook App ID - Replace with your actual Facebook App ID
-  final String _facebookAppId = "693872578130753";
+  // Test App Key and IDs for debug mode - these are the correct IronSource test IDs
+  static const String _testAppKey = 'APP_KEY';
+  static const String _testBannerAdUnitId = 'BANNER';
+  static const String _testInterstitialAdUnitId = 'INTERSTITIAL';
+  static const String _testRewardedAdUnitId = 'REWARDED_VIDEO';
 
-  // Initialization flag
+  // Get the appropriate IDs based on debug mode
+  String get _appKey => !kDebugMode ? _testAppKey : _productionAppKey;
+  String get _bannerAdUnitId => !kDebugMode ? _testBannerAdUnitId : _productionBannerAdUnitId;
+  String get _interstitialAdUnitId => !kDebugMode ? _testInterstitialAdUnitId : _productionInterstitialAdUnitId;
+  String get _rewardedAdUnitId => !kDebugMode ? _testRewardedAdUnitId : _productionRewardedAdUnitId;
+
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
-  // Ad objects
   late LevelPlayInterstitialAd _interstitialAd;
   late LevelPlayRewardedAd _rewardedAd;
-  GlobalKey<LevelPlayBannerAdViewState>? _bannerKey;
+  final GlobalKey<LevelPlayBannerAdViewState> _bannerKey =
+  GlobalKey<LevelPlayBannerAdViewState>();
 
-  // Callback storage for rewarded video
-  Function? _onRewardedVideoComplete;
-  Function? _onRewardedVideoError;
-  Function? _onRewardedVideoClosed;
-
-  // Context for creating banner
+  // Context for banner ads
   BuildContext? _context;
+  void setContext(BuildContext context) => _context = context;
 
-  // Add listeners
+  // reward callbacks
+  Function? _onRewardComplete;
+  Function? _onRewardError;
+  Function? _onRewardClosed;
+
+  // Add reward tracking state
+  bool _rewardEarned = false;
+  bool _adCallbackHandled = false;
+
   void _initializeAdObjects() {
-    // Initialize interstitial ad
-    _interstitialAd = LevelPlayInterstitialAd(adUnitId: _interstitialAdUnitId);
-    _interstitialAd.setListener(_createInterstitialListener());
-
-    // Initialize rewarded ad
-    _rewardedAd = LevelPlayRewardedAd(adUnitId: _rewardedAdUnitId);
-    _rewardedAd.setListener(_createRewardedListener());
-
-    // Create banner key
-    _bannerKey = GlobalKey<LevelPlayBannerAdViewState>();
+    _interstitialAd = LevelPlayInterstitialAd(adUnitId: _interstitialAdUnitId)
+      ..setListener(_createInterstitialListener());
+    _rewardedAd = LevelPlayRewardedAd(adUnitId: _rewardedAdUnitId)
+      ..setListener(_createRewardedListener());
   }
 
-  // Create a new instance of LevelPlayInterstitialAdListener
-  LevelPlayInterstitialAdListener _createInterstitialListener() {
-    return _MyInterstitialAdListener(onLoaded: () {
-      debugPrint('Interstitial ad loaded');
-    }, onClosed: () {
-      debugPrint('Interstitial ad closed');
-      _interstitialAd.loadAd(); // Preload next ad
-    });
-  }
+  LevelPlayInterstitialAdListener _createInterstitialListener() =>
+      MyInterstitialAdListener(
+        onAdLoadedCallback: (_) => debugPrint('Interstitial loaded'),
+        onAdClosedCallback: (_) {
+          debugPrint('Interstitial closed');
+          _interstitialAd.loadAd();
+        },
+        onAdLoadFailedCallback: (error) {
+          debugPrint('Interstitial load failed: ${error.errorMessage}');
+          _interstitialAd.loadAd();
+        },
+      );
 
-  // Create a new instance of LevelPlayRewardedAdListener
-  LevelPlayRewardedAdListener _createRewardedListener() {
-    return _MyRewardedAdListener(onRewarded: () {
-      _onRewardedVideoComplete?.call();
-    }, onClosed: () {
-      _onRewardedVideoClosed?.call();
-    }, onError: (String errorMessage) {
-      _onRewardedVideoError?.call(errorMessage);
-    });
-  }
+  LevelPlayRewardedAdListener _createRewardedListener() => MyRewardedAdListener(
+    onAdRewardedCallback: (adInfo, rewarded) {
+      debugPrint('Ad rewarded - user earned reward');
+      _rewardEarned = true;
+      // Don't call onComplete here, wait for onClosed
+    },
+    onAdClosedCallback: (_) {
+      debugPrint('Ad closed - reward earned: $_rewardEarned');
+      if (!_adCallbackHandled) {
+        _adCallbackHandled = true;
+        if (_rewardEarned) {
+          _onRewardComplete?.call();
+        } else {
+          _onRewardClosed?.call();
+        }
+        // Reset state for next ad
+        _rewardEarned = false;
+        _adCallbackHandled = false;
+      }
+    },
+    onAdDisplayFailedCallback: (adInfo, error) {
+      if (!_adCallbackHandled) {
+        _adCallbackHandled = true;
+        _onRewardError?.call(error);
+        // Reset state
+        _rewardEarned = false;
+        _adCallbackHandled = false;
+      }
+    },
+    onAdLoadFailedCallback: (error) {
+      debugPrint('Rewarded ad load failed: ${error.errorMessage}');
+      _rewardedAd.loadAd();
+    },
+  );
 
-  // Set context for creating banner ads
-  void setContext(BuildContext context) {
-    _context = context;
-  }
-
-  // Initialize IronSource SDK with Facebook and Unity mediation
+  /// Call this once—pass your user‑ID for segmentation & reporting.
   Future<bool> init() async {
     if (_isInitialized) return true;
 
     try {
-      // Configure network settings in the IronSource dashboard instead
-      // of through code, as the SDK methods vary by version
-
-      // Enable debug mode for development
-      if (kDebugMode) {
-        await IronSource.setAdaptersDebug(true);
-      }
-
-      // Initialize Facebook Audience Network
+      // debug & network state
+      await _enableDebug();
       await FacebookAudienceNetwork.init();
+      await IronSource.shouldTrackNetworkState(true);
 
-// Initialize IronSource
-      await IronSourceManager.instance.init();
+      // privacy & segmentation (optional)
+      await _setRegulationParams();
+      await _setSegment();
+      if (Platform.isIOS) await _checkATT();
 
-      // Initialize the SDK
-      await IronSource.init(
-        appKey: _appKey,
-        adUnits: [
-          IronSourceAdUnit.RewardedVideo,
-          IronSourceAdUnit.Interstitial,
-          IronSourceAdUnit.Banner,
-        ],
+      final id = await IronSource.getAdvertiserId();
+
+      // build and fire the LevelPlay init request
+      final initRequest = LevelPlayInitRequest.builder(_appKey)
+          .withLegacyAdFormats(
+          [AdFormat.BANNER, AdFormat.INTERSTITIAL, AdFormat.REWARDED])
+          .withUserId(id)
+          .build();
+
+      await LevelPlay.init(
+        initRequest: initRequest,
+        initListener: this, // implements LevelPlayInitListener
       );
 
-
-      // Load the first interstitial ad after initialization
-      _interstitialAd.loadAd();
-      _rewardedAd.loadAd();
-
-      _isInitialized = true;
       return true;
     } catch (e) {
       debugPrint('Error initializing IronSource: $e');
@@ -127,293 +147,291 @@ class IronSourceManager {
     }
   }
 
-  // Show interstitial ad if available
+  //–– LevelPlayInitListener ↓–––––––––––––––––––––––––––––––––––––––––––––//
+  @override
+  void onInitSuccess(LevelPlayConfiguration configuration) {
+    debugPrint(
+      'Init success – adQualityEnabled=${configuration.isAdQualityEnabled}',
+    );
+    _interstitialAd.loadAd();
+    _rewardedAd.loadAd();
+    _isInitialized = true;
+  }
+
+  @override
+  void onInitFailed(LevelPlayInitError error) {
+    debugPrint('Init failed: ${error.errorMessage}');
+  }
+
+  //–– ImpressionDataListener ↓–––––––––––––––––––––––––––––––––––––––––––––//
+  @override
+  void onImpressionSuccess(ImpressionData? impressionData) {
+    debugPrint('Impression data: $impressionData');
+  }
+
+  //–– Ad‑show methods with placement names ↓–––––––––––––––––––––––––––––––//
   Future<bool> showInterstitialAd() async {
-    if (!_isInitialized) {
-      await init();
-    }
+    if (!_isInitialized) return false;
 
     try {
-      // Check if interstitial is available
-      bool isReady = await _interstitialAd.isAdReady();
-
-      if (isReady) {
-        _interstitialAd.showAd();
+      if (await _interstitialAd.isAdReady()) {
+        await _interstitialAd.showAd(placementName: "Main_Interstitial");
         return true;
-      } else {
-        // Try to load a new interstitial for next time
-        _interstitialAd.loadAd();
-        return false;
       }
+      _interstitialAd.loadAd();
+      return false;
     } catch (e) {
-      debugPrint('Error showing interstitial ad: $e');
+      debugPrint('Error showing interstitial: $e');
       return false;
     }
   }
 
-  // Function to create a banner ad widget that can be placed in the UI
-  LevelPlayBannerAdView? createBanner(String? placement) {
-    if (_context == null) return null;
-
-    final bannerView = LevelPlayBannerAdView(
-      adUnitId: _bannerAdUnitId,
-      adSize: LevelPlayAdSize.BANNER,
-      listener: _MyBannerAdViewListener(
-        adLoadedCallback: (adInfo) {
-          debugPrint('Banner ad loaded: ${adInfo?.toString()}');
-        },
-        adLoadFailedCallback: (error) {
-          debugPrint('Banner ad load failed: ${error?.errorMessage}');
-        },
-        adClickedCallback: (adInfo) {
-          debugPrint('Banner ad clicked: ${adInfo?.toString()}');
-        },
-        adScreenPresentedCallback: (adInfo) {
-          debugPrint('Banner ad screen presented: ${adInfo?.toString()}');
-        },
-        adScreenDismissedCallback: (adInfo) {
-          debugPrint('Banner ad screen dismissed: ${adInfo?.toString()}');
-        },
-        adLeftApplicationCallback: (adInfo) {
-          debugPrint('Banner ad left application: ${adInfo?.toString()}');
-        },
-      ),
-      placementName: placement,
-    );
-    return bannerView;
-  }
-
-  // Load banner ad
-  void loadBanner() {
-    try {
-      if (_isInitialized && _bannerKey?.currentState != null) {
-        _bannerKey!.currentState!.loadAd();
-      }
-    } catch (e) {
-      debugPrint('Error loading banner ad: $e');
-    }
-  }
-
-  // Destroy banner ad
-  void destroyBanner() {
-    try {
-      if (_bannerKey?.currentState != null) {
-        // Call appropriate method to clean up banner
-        // This will depend on your IronSource SDK version
-        debugPrint('Banner ad resources released');
-      }
-    } catch (e) {
-      debugPrint('Error destroying banner ad: $e');
-    }
-  }
-
-  // Show rewarded video ad
   Future<bool> showRewardedVideoAd({
-    required Function onVideoComplete,
-    required Function onError,
-    required Function onVideoClosed,
+    required VoidCallback onComplete,
+    required Function(String) onError,
+    required VoidCallback onClosed,
   }) async {
     if (!_isInitialized) {
-      await init();
+      onError("IronSource not initialized");
+      return false;
     }
 
-    // Store callbacks to be used in listener
-    _onRewardedVideoComplete = onVideoComplete;
-    _onRewardedVideoError = onError;
-    _onRewardedVideoClosed = onVideoClosed;
+    // Reset state before showing new ad
+    _rewardEarned = false;
+    _adCallbackHandled = false;
+
+    _onRewardComplete = onComplete;
+    _onRewardError = onError;
+    _onRewardClosed = onClosed;
 
     try {
-      // Check if rewarded video is available
-      final bool available = await _rewardedAd.isAdReady();
-
-      if (available) {
-        _rewardedAd.showAd();
+      if (await _rewardedAd.isAdReady()) {
+        await _rewardedAd.showAd(placementName: "Main_Reward");
         return true;
-      } else {
-        // Try to load a new rewarded video
-        _rewardedAd.loadAd();
-        onError("Rewarded video not available");
-        return false;
       }
+      _rewardedAd.loadAd();
+      onError("Rewarded video not available");
+      return false;
     } catch (e) {
+      debugPrint('Error showing rewarded video: $e');
       onError(e.toString());
       return false;
     }
   }
 
-  // Dispose any resources
-  void dispose() {
-    try {
-      destroyBanner();
-    } catch (e) {
-      debugPrint('Error in disposal: $e');
+  /// Returns a widget you can drop into your UI.
+  Widget createBanner(BuildContext context) {
+    _context = context;
+
+    return LevelPlayBannerAdView(
+      key: _bannerKey,
+      adUnitId: _bannerAdUnitId,
+      adSize: LevelPlayAdSize.BANNER,
+      listener: MyBannerAdViewListener(
+        onAdLoadedCallback: (info) => debugPrint('Banner loaded: $info'),
+        onAdLoadFailedCallback: (err) {
+          debugPrint('Banner failed: ${err.errorMessage}');
+          _bannerKey.currentState?.loadAd();
+        },
+        onAdDisplayFailedCallback: (info, error) {
+          debugPrint('Banner display failed: ${error.errorMessage}');
+          _bannerKey.currentState?.loadAd();
+        },
+      ),
+      placementName: "Main_Banner",
+      onPlatformViewCreated: () {
+        _bannerKey.currentState?.loadAd();
+      },
+    );
+  }
+
+  //–– Helpers from the example ↓–––––––––––––––––––––––––––––––––––––––––––––//
+  Future<void> _enableDebug() async {
+    if (kDebugMode) {
+      await IronSource.setAdaptersDebug(true);
+      IronSource.validateIntegration();
     }
   }
-}
 
-// Custom implementation of LevelPlayInterstitialAdListener
-class _MyInterstitialAdListener with LevelPlayInterstitialAdListener {
-  final Function onLoaded;
-  final Function onClosed;
-
-  _MyInterstitialAdListener({
-    required this.onLoaded,
-    required this.onClosed,
-  });
-
-  @override
-  void onAdLoaded(LevelPlayAdInfo adInfo) {
-    onLoaded();
+  Future<void> _setRegulationParams() async {
+    await IronSource.setConsent(true);
+    await IronSource.setMetaData({
+      'do_not_sell': ['false'],
+      'is_child_directed': ['false'],
+      'is_test_suite': ['enable'],
+    });
   }
 
-  @override
-  void onAdLoadFailed(LevelPlayAdError error) {
-    debugPrint('Interstitial ad load failed: ${error.errorMessage}');
+  Future<void> _setSegment() async {
+    final seg = IronSourceSegment()
+      ..age = 25
+      ..gender = IronSourceUserGender.Male
+      ..level = 1
+      ..isPaying = false
+      ..userCreationDateInMillis = DateTime.now().millisecondsSinceEpoch
+      ..iapTotal = 0
+      ..setCustom(key: 'exampleKey', value: 'exampleVal');
+    await IronSource.setSegment(seg);
   }
 
-  @override
-  void onAdDisplayed(LevelPlayAdInfo adInfo) {
-    debugPrint('Interstitial ad displayed');
+  Future<void> _checkATT() async {
+    final status = await AppTrackingTransparency.trackingAuthorizationStatus;
+    if (status == TrackingStatus.notDetermined) {
+      await AppTrackingTransparency.requestTrackingAuthorization();
+    }
   }
 
-  @override
-  void onAdDisplayFailed(LevelPlayAdError error, LevelPlayAdInfo adInfo) {
-    debugPrint('Interstitial ad display failed: ${error.errorMessage}');
-  }
-
-  @override
-  void onAdClicked(LevelPlayAdInfo adInfo) {
-    debugPrint('Interstitial ad clicked');
-  }
-
-  @override
-  void onAdClosed(LevelPlayAdInfo adInfo) {
-    onClosed();
-  }
-
-  @override
-  void onAdInfoChanged(LevelPlayAdInfo adInfo) {
-    // Not needed for basic implementation
+  void dispose() {
+    _bannerKey.currentState?.destroy();
+    _interstitialAd.dispose();
+    _rewardedAd.dispose();
   }
 }
 
-// Custom implementation of LevelPlayRewardedAdListener
-class _MyRewardedAdListener with LevelPlayRewardedAdListener {
-  final Function onRewarded;
-  final Function onClosed;
-  final Function(String) onError;
+class MyBannerAdViewListener with LevelPlayBannerAdViewListener {
+  final void Function(LevelPlayAdInfo)? onAdLoadedCallback;
+  final void Function(LevelPlayAdError)? onAdLoadFailedCallback;
+  final void Function(LevelPlayAdInfo)? onAdClickedCallback;
+  final void Function(LevelPlayAdInfo, LevelPlayAdError)?
+  onAdDisplayFailedCallback;
+  final void Function(LevelPlayAdInfo)? onAdExpandedCallback;
+  final void Function(LevelPlayAdInfo)? onAdCollapsedCallback;
+  final void Function(LevelPlayAdInfo)? onAdLeftApplicationCallback;
+  final void Function(LevelPlayAdInfo)? onAdDisplayedCallback;
 
-  _MyRewardedAdListener({
-    required this.onRewarded,
-    required this.onClosed,
-    required this.onError,
-  });
-
-  @override
-  void onAdLoaded(LevelPlayAdInfo adInfo) {
-    debugPrint('Rewarded ad loaded');
-  }
-
-  @override
-  void onAdLoadFailed(LevelPlayAdError error) {
-    debugPrint('Rewarded ad load failed: ${error.errorMessage}');
-    onError(error.errorMessage);
-  }
+  MyBannerAdViewListener(
+      {this.onAdLoadedCallback,
+        this.onAdLoadFailedCallback,
+        this.onAdClickedCallback,
+        this.onAdDisplayFailedCallback,
+        this.onAdExpandedCallback,
+        this.onAdCollapsedCallback,
+        this.onAdLeftApplicationCallback,
+        this.onAdDisplayedCallback});
 
   @override
-  void onAdDisplayed(LevelPlayAdInfo adInfo) {
-    debugPrint('Rewarded ad displayed');
-  }
+  void onAdLoaded(LevelPlayAdInfo adInfo) => onAdLoadedCallback?.call(adInfo);
 
   @override
-  void onAdDisplayFailed(LevelPlayAdError error, LevelPlayAdInfo adInfo) {
-    debugPrint('Rewarded ad display failed: ${error.errorMessage}');
-    onError(error.errorMessage);
-  }
+  void onAdLoadFailed(LevelPlayAdError error) =>
+      onAdLoadFailedCallback?.call(error);
 
   @override
-  void onAdClicked(LevelPlayAdInfo adInfo) {
-    debugPrint('Rewarded ad clicked');
-  }
+  void onAdClicked(LevelPlayAdInfo adInfo) => onAdClickedCallback?.call(adInfo);
 
   @override
-  void onAdClosed(LevelPlayAdInfo adInfo) {
-    debugPrint('Rewarded ad closed');
-    onClosed();
-  }
+  void onAdDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error) =>
+      onAdDisplayFailedCallback?.call(adInfo, error);
 
   @override
-  void onAdRewarded(LevelPlayReward reward, LevelPlayAdInfo adInfo) {
-    debugPrint('Rewarded ad completed, rewarding user');
-    onRewarded();
-  }
+  void onAdExpanded(LevelPlayAdInfo adInfo) =>
+      onAdExpandedCallback?.call(adInfo);
 
   @override
-  void onAdInfoChanged(LevelPlayAdInfo adInfo) {
-    // Not needed for basic implementation
-  }
+  void onAdCollapsed(LevelPlayAdInfo adInfo) =>
+      onAdCollapsedCallback?.call(adInfo);
+
+  @override
+  void onAdLeftApplication(LevelPlayAdInfo adInfo) =>
+      onAdLeftApplicationCallback?.call(adInfo);
+
+  @override
+  void onAdDisplayed(LevelPlayAdInfo adInfo) =>
+      onAdDisplayedCallback?.call(adInfo);
 }
 
-// Banner ad view listener implementation with callbacks
-class _MyBannerAdViewListener with LevelPlayBannerAdViewListener {
-  final Function(LevelPlayAdInfo?)? adLoadedCallback;
-  final Function(LevelPlayAdError?)? adLoadFailedCallback;
-  final Function(LevelPlayAdInfo?)? adClickedCallback;
-  final Function(LevelPlayAdInfo?)? adScreenPresentedCallback;
-  final Function(LevelPlayAdInfo?)? adScreenDismissedCallback;
-  final Function(LevelPlayAdInfo?)? adLeftApplicationCallback;
+class MyInterstitialAdListener with LevelPlayInterstitialAdListener {
+  final void Function(LevelPlayAdInfo)? onAdLoadedCallback;
+  final void Function(LevelPlayAdError)? onAdLoadFailedCallback;
+  final void Function(LevelPlayAdInfo)? onAdClickedCallback;
+  final void Function(LevelPlayAdInfo, LevelPlayAdError)?
+  onAdDisplayFailedCallback;
+  final void Function(LevelPlayAdInfo)? onAdClosedCallback;
+  final void Function(LevelPlayAdInfo)? onAdInfoChangedCallback;
+  final void Function(LevelPlayAdInfo)? onAdDisplayedCallback;
 
-  _MyBannerAdViewListener({
-    this.adLoadedCallback,
-    this.adLoadFailedCallback,
-    this.adClickedCallback,
-    this.adScreenPresentedCallback,
-    this.adScreenDismissedCallback,
-    this.adLeftApplicationCallback,
-  });
-
-  @override
-  void onAdLoaded(LevelPlayAdInfo adInfo) {
-    debugPrint('Banner ad loaded');
-    adLoadedCallback?.call(adInfo);
-  }
+  MyInterstitialAdListener(
+      {this.onAdLoadedCallback,
+        this.onAdLoadFailedCallback,
+        this.onAdClickedCallback,
+        this.onAdDisplayFailedCallback,
+        this.onAdClosedCallback,
+        this.onAdInfoChangedCallback,
+        this.onAdDisplayedCallback});
 
   @override
-  void onAdLoadFailed(LevelPlayAdError error) {
-    debugPrint('Banner ad load failed: ${error.errorMessage}');
-    adLoadFailedCallback?.call(error);
-  }
+  void onAdLoaded(LevelPlayAdInfo adInfo) => onAdLoadedCallback?.call(adInfo);
 
   @override
-  void onAdClicked(LevelPlayAdInfo adInfo) {
-    debugPrint('Banner ad clicked');
-    adClickedCallback?.call(adInfo);
-  }
+  void onAdLoadFailed(LevelPlayAdError error) =>
+      onAdLoadFailedCallback?.call(error);
 
   @override
-  void onAdDisplayed(LevelPlayAdInfo adInfo) {
-    debugPrint('Banner ad displayed');
-    adScreenPresentedCallback?.call(adInfo);
-  }
+  void onAdClicked(LevelPlayAdInfo adInfo) => onAdClickedCallback?.call(adInfo);
 
   @override
-  void onAdDisplayFailed(LevelPlayAdInfo adInfo, LevelPlayAdError error) {
-    debugPrint('Banner ad display failed: ${error.errorMessage}');
-  }
+  void onAdDisplayed(LevelPlayAdInfo adInfo) =>
+      onAdDisplayedCallback?.call(adInfo);
 
   @override
-  void onAdExpanded(LevelPlayAdInfo adInfo) {
-    debugPrint('Banner ad expanded');
-  }
+  void onAdClosed(LevelPlayAdInfo adInfo) => onAdClosedCallback?.call(adInfo);
 
   @override
-  void onAdCollapsed(LevelPlayAdInfo adInfo) {
-    debugPrint('Banner ad collapsed');
-  }
+  void onAdInfoChanged(LevelPlayAdInfo adInfo) =>
+      onAdInfoChangedCallback?.call(adInfo);
 
   @override
-  void onAdLeftApplication(LevelPlayAdInfo adInfo) {
-    debugPrint('User left application from banner ad');
-    adLeftApplicationCallback?.call(adInfo);
-  }
+  void onAdDisplayFailed(LevelPlayAdError error, LevelPlayAdInfo adInfo) =>
+      onAdDisplayFailedCallback?.call(adInfo, error);
+}
+
+class MyRewardedAdListener with LevelPlayRewardedAdListener {
+  final void Function(LevelPlayAdInfo)? onAdLoadedCallback;
+  final void Function(LevelPlayAdError)? onAdLoadFailedCallback;
+  final void Function(LevelPlayAdInfo)? onAdClickedCallback;
+  final void Function(LevelPlayAdInfo, LevelPlayAdError)?
+  onAdDisplayFailedCallback;
+  final void Function(LevelPlayAdInfo)? onAdClosedCallback;
+  final void Function(LevelPlayAdInfo)? onAdInfoChangedCallback;
+  final void Function(LevelPlayAdInfo)? onAdDisplayedCallback;
+  final void Function(LevelPlayAdInfo, LevelPlayReward)? onAdRewardedCallback;
+
+  MyRewardedAdListener(
+      {this.onAdLoadedCallback,
+        this.onAdLoadFailedCallback,
+        this.onAdClickedCallback,
+        this.onAdDisplayFailedCallback,
+        this.onAdClosedCallback,
+        this.onAdInfoChangedCallback,
+        this.onAdDisplayedCallback,
+        this.onAdRewardedCallback});
+
+  @override
+  void onAdLoaded(LevelPlayAdInfo adInfo) => onAdLoadedCallback?.call(adInfo);
+
+  @override
+  void onAdLoadFailed(LevelPlayAdError error) =>
+      onAdLoadFailedCallback?.call(error);
+
+  @override
+  void onAdClicked(LevelPlayAdInfo adInfo) => onAdClickedCallback?.call(adInfo);
+
+  @override
+  void onAdDisplayed(LevelPlayAdInfo adInfo) =>
+      onAdDisplayedCallback?.call(adInfo);
+
+  @override
+  void onAdClosed(LevelPlayAdInfo adInfo) => onAdClosedCallback?.call(adInfo);
+
+  @override
+  void onAdInfoChanged(LevelPlayAdInfo adInfo) =>
+      onAdInfoChangedCallback?.call(adInfo);
+
+  @override
+  void onAdDisplayFailed(LevelPlayAdError error, LevelPlayAdInfo adInfo) =>
+      onAdDisplayFailedCallback?.call(adInfo, error);
+
+  @override
+  void onAdRewarded(LevelPlayReward reward, LevelPlayAdInfo adInfo) =>
+      onAdRewardedCallback?.call(adInfo, reward);
 }

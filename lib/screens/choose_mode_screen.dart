@@ -10,6 +10,7 @@ import 'package:rakaat_tracker/screens/intro_screens.dart';
 import 'package:rakaat_tracker/util/color_const.dart';
 import 'package:rakaat_tracker/util/common_utils.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
+import 'package:toggle_switch/toggle_switch.dart';
 import 'package:type_text/type_text.dart';
 
 class ChooseModeScreen extends StatefulWidget {
@@ -21,7 +22,6 @@ class ChooseModeScreen extends StatefulWidget {
 
 class _ChooseModeScreenState extends State<ChooseModeScreen> {
   int _currentIndex = 0;
-  bool _selected = false;
   bool _showContinueButton = false;
 
   @override
@@ -29,12 +29,11 @@ class _ChooseModeScreenState extends State<ChooseModeScreen> {
     super.initState();
     Timer.periodic(const Duration(seconds: 1), (Timer timer) {
 
-      if (timer.tick < 3) {
-        _selected = !_selected;
-        if (_selected) {
-          _currentIndex = 1;
-        } else {
+      if (timer.tick < (HiveProvider.proximityAvailable ? 4 : 3)) {
+        if(_currentIndex == (HiveProvider.proximityAvailable ? 2 : 1)){
           _currentIndex = 0;
+        }else {
+          _currentIndex++;
         }
       } else {
         timer.cancel();
@@ -50,13 +49,18 @@ class _ChooseModeScreenState extends State<ChooseModeScreen> {
     List<Mode> modes = [
       Mode(
         name: HiveProvider.proximityAvailable ? translation(context).proxi_heading_tr : translation(context).light_heading_tr,
-        color: _selected ? teal800(context) : Colors.orange,
+        color: Colors.orange,
         image: "assets/proxi_sense.svg"
       ),
       Mode(
         name: translation(context).pocket_heading_tr,
         color: teal800(context),
         image: "assets/pocket mode.svg"
+      ),
+      if(HiveProvider.proximityAvailable) Mode(
+          name: translation(context).light_heading_tr,
+          color: Colors.amber,
+          image: "assets/light.svg"
       )
     ];
     return Scaffold(
@@ -118,25 +122,31 @@ class _ChooseModeScreenState extends State<ChooseModeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    NeumorphicSwitch(
-                      style: NeumorphicSwitchStyle(
-                        activeThumbColor: teal800(context),
-                        activeTrackColor: teal800(context).withOpacity(0.3),
+                    Neumorphic(
+                      style: NeumorphicStyle(
+                          boxShape: NeumorphicBoxShape.stadium()
                       ),
-                      height: 8.h,
-                      duration: const Duration(milliseconds: 100),
-                      isEnabled: true,
-                      onChanged: (value) {
-                        setState(() {
-                          if (value) {
-                            _currentIndex = 1;
-                          } else {
-                            _currentIndex = 0;
-                          }
-                          _selected = value;
-                        });
-                      },
-                      value: _selected,
+                      child: ToggleSwitch(
+                        minWidth: 8.h,
+                        minHeight: 8.h,
+                        initialLabelIndex: _currentIndex,
+                        activeFgColor: white(context),
+                        inactiveBgColor: Colors.transparent,
+                        inactiveFgColor: whiteBlack(context),
+                        totalSwitches: HiveProvider.proximityAvailable ? 3 : 2,
+                        icons: [
+                          if(HiveProvider.proximityAvailable)Icons.sensors_rounded,
+                          Icons.markunread_rounded,
+                          Icons.wb_sunny
+                        ],
+                        iconSize: 8.h,
+                        activeBgColors: [[Colors.orange], [teal800(context)], [Colors.amber]],
+                        onToggle: (index) {
+                          setState(() {
+                            _currentIndex = index!;
+                          });
+                        },
+                      ),
                     ),
                     if (_showContinueButton)
                       Container(
