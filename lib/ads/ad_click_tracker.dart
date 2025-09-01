@@ -13,7 +13,7 @@ class AdClickTracker {
 
   AdClickTracker._internal();
 
-  static const int _maxClicksPerDay = 5;
+  static const int _maxClicksPerDay = 12;
 
   /// Registers a button click and shows ad if threshold reached
   Future<bool> registerClick(BuildContext context) async {
