@@ -1,52 +1,87 @@
 # Rakaat Tracker
 
-A prayer tracking application built with Flutter.
+Hands-free rakaat and sujood counter for salah, built with Flutter.
 
-## Ad Network Configuration
+Rakaat Tracker uses your phone's sensors to count rakaat during prayer, so you can focus on salah instead of keeping count. It's live on Google Play, with **10K+ downloads** and a **4.1★ rating**.
 
-This application uses IronSource Mediation with the following configuration:
+[<img src="[https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png](https://play.google.com/store/apps/details?id=com.fj.salah.rakaat.tracker)" alt="Get it on Google Play" height="60">](PLAY_STORE_LINK)
 
-### Main Ad Networks
-- Facebook Audience Network as the primary ad provider in waterfall 
-- Unity LevelPlay as a bidding network
+---
 
-### Setup Requirements
+## Why
 
-#### IronSource Dashboard Configuration
-1. Create an account at [IronSource](https://www.is.com/)
-2. Add your app and configure your ad units
-3. Add both Facebook Audience Network and Unity as mediation networks
-4. Set up Facebook as higher priority in the waterfall
-5. Configure Unity to participate in bidding
+Losing count mid-prayer is common, especially for elderly people, new Muslims, and anyone with memory difficulties. Rakaat Tracker solves this without touching the phone during salah.
 
-#### Facebook Audience Network Setup
-1. In the [Facebook Developers portal](https://developers.facebook.com/), create an app and set up Audience Network
-2. Generate placement IDs for banner, interstitial, and rewarded ads
-3. Use these placement IDs in the IronSource dashboard
-4. Replace `YOUR_FACEBOOK_APP_ID` in the code with your actual Facebook App ID
+## Detection modes
 
-#### Unity LevelPlay Setup  
-1. Create a Unity developer account and set up Unity Ads
-2. Generate game and placement IDs
-3. Configure Unity as a bidder in IronSource dashboard
+| Mode | Sensor | How it works |
+|------|--------|--------------|
+| **ProxiSense** | Proximity | Place the phone where your forehead touches during sujood; each sujood is detected. |
+| **PocketSense** | Accelerometer / motion | Keep the phone in your pocket; posture changes (standing, ruku, sujood) are detected. |
+| **LightSense** | Ambient light | Detects light changes when you bow over the phone during sujood. |
 
-#### Ad Unit IDs
-Replace the placeholder ad unit IDs in `ironsource_manager.dart` with your actual IDs:
-```dart
-final String _bannerAdUnitId = "YOUR_BANNER_AD_UNIT_ID";
-final String _interstitialAdUnitId = "YOUR_INTERSTITIAL_AD_UNIT_ID";
-final String _rewardedAdUnitId = "YOUR_REWARDED_AD_UNIT_ID";
+## Features
+
+- Automatic rakaat and sujood counting
+- Three sensor-based detection modes
+- Works offline
+- Dark theme for low-light prayer
+
+## Tech stack
+
+- **Flutter** / **Dart**
+- Android sensor APIs (proximity, accelerometer, light)
+
+## Getting started
+
+### Prerequisites
+
+- [Flutter SDK](https://docs.flutter.dev/get-started/install)
+- A physical Android device. Emulators don't provide real sensor data.
+
+### Run locally
+
+```bash
+git clone https://github.com/YOUR_USERNAME/rakaat-tracker.git
+cd rakaat-tracker
+flutter pub get
+flutter run
 ```
 
-## Getting Started
+## Project structure
 
-This project is a starting point for a Flutter application.
+```
+lib/
+├── main.dart
+├── ...        # screens, sensor services, widgets
+```
 
-A few resources to get you started if this is your first Flutter project:
+## Roadmap
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- [ ] Improve detection accuracy across more Android devices
+- [ ] Extract sensor-detection logic into a reusable Flutter package
+- [ ] Add unit and widget tests, plus CI
+- [ ] UI overhaul with accessibility and RTL/Arabic support
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Contributing
+
+Contributions are welcome, especially:
+
+- Testing on different devices and reporting sensor issues
+- Improving detection algorithms
+- Translations
+
+1. Fork the repo
+2. Create a branch: `git checkout -b feature/your-feature`
+3. Commit your changes
+4. Open a pull request
+
+For bugs, please open an issue with your **device model** and **Android version**.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
+
+## syedfaisaljaved
+
+**Faisal Javed** · [FJLabs on Google Play](https://play.google.com/store/apps/dev?id=6661394351829764948)
