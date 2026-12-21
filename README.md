@@ -4,7 +4,7 @@ Hands-free rakaat and sujood counter for salah, built with Flutter.
 
 Rakaat Tracker uses your phone's sensors to count rakaat during prayer, so you can focus on salah instead of keeping count. It's live on Google Play, with **10K+ downloads** and a **4.1★ rating**.
 
-[<img src="[https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png](https://play.google.com/store/apps/details?id=com.fj.salah.rakaat.tracker)" alt="Get it on Google Play" height="60">](PLAY_STORE_LINK)
+[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="60">](https://play.google.com/store/apps/details?id=com.fj.salah.rakaat.tracker)
 
 ---
 
